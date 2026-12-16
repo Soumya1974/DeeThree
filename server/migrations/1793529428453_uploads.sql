@@ -11,6 +11,7 @@ CREATE TABLE uploads (
         CHECK (character_id BETWEEN 1 AND 4),
 
     blend_file_key TEXT NOT NULL UNIQUE,
+    preview_file_key TEXT UNIQUE,
     thumbnail_key TEXT,
 
     file_size_bytes BIGINT NOT NULL
