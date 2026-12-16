@@ -42,7 +42,7 @@ export const verifyUserEmail = async (
     const result = await pool.query<VerifiedUser>(
         `UPDATE users
          SET email_verified_at = NOW(),
-             updated_at = NOW()
+            updated_at = NOW()
          WHERE id = $1
            AND email_verified_at IS NULL
          RETURNING id, name, email, email_verified_at`,

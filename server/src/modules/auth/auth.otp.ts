@@ -142,3 +142,35 @@ export const verifyOtp = async (
             return "expired";
     }
 };
+
+// Atomically remove OTP and cooldown only if the stored hash matches this OTP.
+const CLEAR_OTP_IF_MATCHES_SCRIPT = `
+    local storedHash = redis.call("HGET", KEYS[1], "hash")
+
+    if storedHash == ARGV[1] then
+        redis.call("DEL", KEYS[1], KEYS[2])
+        return 1
+    end
+
+    return 0
+`;
+
+// Roll back OTP and cooldown on delivery failure without deleting a newer OTP.
+export const clearOtpIfMatches = async (
+    email: string,
+    otp: string
+): Promise<boolean> => {
+    const emailKey = getEmailKey(email);
+    const otpKey = `auth:otp:${emailKey}`;
+    const cooldownKey = `auth:otp:cooldown:${emailKey}`;
+
+    const result = await redisClient.eval(
+        CLEAR_OTP_IF_MATCHES_SCRIPT,
+        2,
+        otpKey,
+        cooldownKey,
+        hashOtp(otp)
+    );
+
+    return result === 1;
+};

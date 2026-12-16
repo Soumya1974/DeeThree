@@ -3,7 +3,7 @@ import { generateAccessToken, generateRefreshToken } from "../../utils/jwt";
 import { createUser, findUserByEmail, reactivateUser, verifyUserEmail } from "./auth.repository";
 import { AppError } from "../../shared/errors/AppError";
 import type { GetUser, LoginInput, RegisterInput, User } from "./auth.types";
-import { generateOtp, storeOtp, verifyOtp } from "./auth.otp";
+import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp } from "./auth.otp";
 import { sendVerificationEmail } from "../../services/email.service";
 
 const SALT_ROUNDS = 10;
@@ -47,6 +47,22 @@ const verifyUserCredentials = async (
     return user;
 };
 
+const issueAndSendVerificationOtp = async (email: string): Promise<void> => {
+    const otp = generateOtp();
+    const stored = await storeOtp(email, otp);
+
+    if (!stored) {
+        throw new AppError(429, "Please wait before requesting another OTP");
+    }
+
+    try {
+        await sendVerificationEmail(email, otp);
+    } catch (error) {
+        await clearOtpIfMatches(email, otp);
+        throw error;
+    }
+};
+
 export const handleUserRegister = async ({
     name,
     email,
@@ -65,15 +81,29 @@ export const handleUserRegister = async ({
 
     await createUser(name, normalizedEmail, passwordHash);
 
-    const otp = generateOtp();
+    await issueAndSendVerificationOtp(normalizedEmail);
 
-    const stored = await storeOtp(normalizedEmail, otp);
+    return {
+        message: "Verification OTP sent successfully",
+        email: normalizedEmail
+    };
+};
 
-    if (!stored) {
-        throw new AppError(429, "Please wait before requesting another OTP");
+export const handleResendOtp = async (
+    email: string
+): Promise<RegisterResponse> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await findUserByEmail(normalizedEmail);
+
+    if (!user) {
+        throw new AppError(404, "User not found");
     }
 
-    await sendVerificationEmail(normalizedEmail, otp);
+    if (user.email_verified_at) {
+        throw new AppError(400, "Email already verified");
+    }
+
+    await issueAndSendVerificationOtp(normalizedEmail);
 
     return {
         message: "Verification OTP sent successfully",
@@ -90,9 +120,7 @@ export const handleUserLogin = async ({
     if (!user.email_verified_at) {
         throw new AppError(403, "Please verify your email");
     }
-
     
-
     return buildAuthResponse(user);
 };
 
@@ -130,10 +158,14 @@ export const handleVerifyEmail = async (
         throw new AppError(400, "Email already verified");
     }
 
-    const isValid = await verifyOtp(email, otp);
+    const otpStatus = await verifyOtp(email, otp);
 
-    if (!isValid) {
-        throw new AppError(400, "Invalid or expired OTP");
+    if (otpStatus !== "valid") {
+        const errorMessage =
+            otpStatus === "attempts_exceeded"
+                ? "Too many invalid OTP attempts. Please request a new OTP"
+                : "Invalid or expired OTP";
+        throw new AppError(400, errorMessage);
     }
 
     const verifiedUser = await verifyUserEmail(user.id);
