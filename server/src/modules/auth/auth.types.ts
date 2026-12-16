@@ -2,11 +2,18 @@ export interface User {
     id: string;
     name: string;
     email: string;
-    password_hash: string;
-    is_verified: boolean;
+    password_hash: string | null;
+    google_id: string | null;
+    email_verified_at: Date | null;
     is_active: boolean;
     created_at: Date;
     updated_at: Date;
+}
+
+export interface GetUser {
+    id: string;
+    name: string;
+    email: string;
 }
 
 export interface RegisterInput {
