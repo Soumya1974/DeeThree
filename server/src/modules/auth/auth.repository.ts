@@ -1,5 +1,5 @@
 import { pool } from "../../shared/db/pool";
-import type { User, GetUser } from "./auth.types";
+import type { User, GetUser, VerifiedUser } from "./auth.types";
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
     const result = await pool.query<User>(
@@ -25,4 +25,29 @@ export const createUser = async (
     );
 
     return result.rows[0];
+};
+
+export const reactivateUser = async (userId: string): Promise<void> => {
+    await pool.query(
+        `UPDATE users
+         SET is_active = TRUE, updated_at = NOW()
+         WHERE id = $1`,
+        [userId]
+    );
+};
+
+export const verifyUserEmail = async (
+    id: string
+): Promise<VerifiedUser | null> => {
+    const result = await pool.query<VerifiedUser>(
+        `UPDATE users
+         SET email_verified_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1
+           AND email_verified_at IS NULL
+         RETURNING id, name, email, email_verified_at`,
+        [id]
+    );
+
+    return result.rows[0] ?? null;
 };

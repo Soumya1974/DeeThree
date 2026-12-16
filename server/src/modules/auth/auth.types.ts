@@ -16,6 +16,13 @@ export interface GetUser {
     email: string;
 }
 
+export interface VerifiedUser {
+    id: string;
+    name: string;
+    email: string;
+    email_verified_at: Date;
+}
+
 export interface RegisterInput {
     name: string;
     email: string;
