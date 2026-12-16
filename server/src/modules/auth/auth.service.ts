@@ -1,8 +1,8 @@
 import bcrypt from "bcrypt";
 import { generateAccessToken, generateRefreshToken } from "../../utils/jwt";
-import { createUser, findUserByEmail, reactivateUser, verifyUserEmail } from "./auth.repository";
+import { createUser, findUserByEmail, reactivateUser, updateUserPassword, verifyUserEmail } from "./auth.repository";
 import { AppError } from "../../shared/errors/AppError";
-import type { GetUser, LoginInput, RegisterInput, User } from "./auth.types";
+import type { GetUser, LoginInput, RegisterInput, ResetPasswordInput, User } from "./auth.types";
 import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp } from "./auth.otp";
 import { sendVerificationEmail } from "../../services/email.service";
 
@@ -143,6 +143,18 @@ export const handleUserReactivate = async ({
     return buildAuthResponse(user);
 };
 
+const assertValidOtp = async (email: string, otp: string): Promise<void> => {
+    const otpStatus = await verifyOtp(email, otp);
+
+    if (otpStatus !== "valid") {
+        const errorMessage =
+            otpStatus === "attempts_exceeded"
+                ? "Too many invalid OTP attempts. Please request a new OTP"
+                : "Invalid or expired OTP";
+        throw new AppError(400, errorMessage);
+    }
+};
+
 export const handleVerifyEmail = async (
     email: string,
     otp: string
@@ -158,15 +170,7 @@ export const handleVerifyEmail = async (
         throw new AppError(400, "Email already verified");
     }
 
-    const otpStatus = await verifyOtp(email, otp);
-
-    if (otpStatus !== "valid") {
-        const errorMessage =
-            otpStatus === "attempts_exceeded"
-                ? "Too many invalid OTP attempts. Please request a new OTP"
-                : "Invalid or expired OTP";
-        throw new AppError(400, errorMessage);
-    }
+    await assertValidOtp(email, otp);
 
     const verifiedUser = await verifyUserEmail(user.id);
 
@@ -175,4 +179,26 @@ export const handleVerifyEmail = async (
     }
 
     return buildAuthResponse(verifiedUser);
+};
+
+export const handleResetPassword = async ({
+    email,
+    otp,
+    newPassword
+}: ResetPasswordInput): Promise<{ message: string }> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await findUserByEmail(normalizedEmail);
+
+    if (!user) {
+        throw new AppError(404, "User not found");
+    }
+
+    await assertValidOtp(normalizedEmail, otp);
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await updateUserPassword(user.id, passwordHash);
+
+    return {
+        message: "Password reset successfully"
+    };
 };

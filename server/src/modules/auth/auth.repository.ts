@@ -51,3 +51,16 @@ export const verifyUserEmail = async (
 
     return result.rows[0] ?? null;
 };
+
+export const updateUserPassword = async (
+    userId: string,
+    passwordHash: string
+): Promise<void> => {
+    await pool.query(
+        `UPDATE users
+         SET password_hash = $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [passwordHash, userId]
+    );
+};
