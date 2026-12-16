@@ -57,15 +57,27 @@ const STORE_OTP_SCRIPT = `
     return 1
 `;
 
+export type OtpPurpose = "verify_email" | "password_reset";
+
+// Build namespaced Redis keys so verification and password-reset OTPs never collide.
+const getOtpKeys = (email: string, purpose: OtpPurpose = "verify_email") => {
+    const emailKey = getEmailKey(email);
+    const prefix =
+        purpose === "verify_email" ? "auth:otp" : `auth:otp:${purpose}`;
+
+    return {
+        otpKey: `${prefix}:${emailKey}`,
+        cooldownKey: `${prefix}:cooldown:${emailKey}`
+    };
+};
+
 // Store OTP in Redis.
 export const storeOtp = async (
     email: string,
-    otp: string
+    otp: string,
+    purpose: OtpPurpose = "verify_email"
 ): Promise<boolean> => {
-    const emailKey = getEmailKey(email);
-
-    const otpKey = `auth:otp:${emailKey}`;
-    const cooldownKey = `auth:otp:cooldown:${emailKey}`;
+    const { otpKey, cooldownKey } = getOtpKeys(email, purpose);
 
     const result = await redisClient.eval(
         STORE_OTP_SCRIPT,
@@ -111,14 +123,14 @@ export type OtpVerificationResult =
 
 export const verifyOtp = async (
     email: string,
-    submittedOtp: string
+    submittedOtp: string,
+    purpose: OtpPurpose = "verify_email"
 ): Promise<OtpVerificationResult> => {
     if (!/^\d{6}$/.test(submittedOtp)) {
         return "invalid";
     }
 
-    const emailKey = getEmailKey(email);
-    const otpKey = `auth:otp:${emailKey}`;
+    const { otpKey } = getOtpKeys(email, purpose);
 
     const result = await redisClient.eval(
         VERIFY_OTP_SCRIPT,
@@ -158,11 +170,10 @@ const CLEAR_OTP_IF_MATCHES_SCRIPT = `
 // Roll back OTP and cooldown on delivery failure without deleting a newer OTP.
 export const clearOtpIfMatches = async (
     email: string,
-    otp: string
+    otp: string,
+    purpose: OtpPurpose = "verify_email"
 ): Promise<boolean> => {
-    const emailKey = getEmailKey(email);
-    const otpKey = `auth:otp:${emailKey}`;
-    const cooldownKey = `auth:otp:cooldown:${emailKey}`;
+    const { otpKey, cooldownKey } = getOtpKeys(email, purpose);
 
     const result = await redisClient.eval(
         CLEAR_OTP_IF_MATCHES_SCRIPT,

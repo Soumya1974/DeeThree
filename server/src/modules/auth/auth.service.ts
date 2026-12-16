@@ -1,10 +1,10 @@
 import bcrypt from "bcrypt";
 import { generateAccessToken, generateRefreshToken } from "../../utils/jwt";
-import { createUser, findUserByEmail, reactivateUser, updateUserPassword, verifyUserEmail } from "./auth.repository";
+import { createUser, findUserByEmail, reactivateUser, resetUserPasswordAndRevokeTokens, verifyUserEmail } from "./auth.repository";
 import { AppError } from "../../shared/errors/AppError";
 import type { GetUser, LoginInput, RegisterInput, ResetPasswordInput, User } from "./auth.types";
-import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp } from "./auth.otp";
-import { sendVerificationEmail } from "../../services/email.service";
+import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp, type OtpPurpose } from "./auth.otp";
+import { sendPasswordResetEmail, sendVerificationEmail } from "../../services/email.service";
 
 const SALT_ROUNDS = 10;
 
@@ -47,18 +47,25 @@ const verifyUserCredentials = async (
     return user;
 };
 
-const issueAndSendVerificationOtp = async (email: string): Promise<void> => {
+const issueAndSendOtp = async (
+    email: string,
+    purpose: OtpPurpose = "verify_email"
+): Promise<void> => {
     const otp = generateOtp();
-    const stored = await storeOtp(email, otp);
+    const stored = await storeOtp(email, otp, purpose);
 
     if (!stored) {
         throw new AppError(429, "Please wait before requesting another OTP");
     }
 
     try {
-        await sendVerificationEmail(email, otp);
+        if (purpose === "password_reset") {
+            await sendPasswordResetEmail(email, otp);
+        } else {
+            await sendVerificationEmail(email, otp);
+        }
     } catch (error) {
-        await clearOtpIfMatches(email, otp);
+        await clearOtpIfMatches(email, otp, purpose);
         throw error;
     }
 };
@@ -81,7 +88,7 @@ export const handleUserRegister = async ({
 
     await createUser(name, normalizedEmail, passwordHash);
 
-    await issueAndSendVerificationOtp(normalizedEmail);
+    await issueAndSendOtp(normalizedEmail);
 
     return {
         message: "Verification OTP sent successfully",
@@ -103,7 +110,7 @@ export const handleResendOtp = async (
         throw new AppError(400, "Email already verified");
     }
 
-    await issueAndSendVerificationOtp(normalizedEmail);
+    await issueAndSendOtp(normalizedEmail);
 
     return {
         message: "Verification OTP sent successfully",
@@ -143,8 +150,12 @@ export const handleUserReactivate = async ({
     return buildAuthResponse(user);
 };
 
-const assertValidOtp = async (email: string, otp: string): Promise<void> => {
-    const otpStatus = await verifyOtp(email, otp);
+const assertValidOtp = async (
+    email: string,
+    otp: string,
+    purpose: OtpPurpose = "verify_email"
+): Promise<void> => {
+    const otpStatus = await verifyOtp(email, otp, purpose);
 
     if (otpStatus !== "valid") {
         const errorMessage =
@@ -181,6 +192,25 @@ export const handleVerifyEmail = async (
     return buildAuthResponse(verifiedUser);
 };
 
+export const handleForgotPassword = async (
+    email: string
+): Promise<{ message: string }> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await findUserByEmail(normalizedEmail);
+
+    const genericResponse = {
+        message: "If the account exists, a reset OTP will be sent."
+    };
+
+    if (!user || !user.is_active) {
+        return genericResponse;
+    }
+
+    await issueAndSendOtp(normalizedEmail, "password_reset");
+
+    return genericResponse;
+};
+
 export const handleResetPassword = async ({
     email,
     otp,
@@ -189,14 +219,14 @@ export const handleResetPassword = async ({
     const normalizedEmail = email.trim().toLowerCase();
     const user = await findUserByEmail(normalizedEmail);
 
-    if (!user) {
-        throw new AppError(404, "User not found");
+    if (!user || !user.is_active) {
+        throw new AppError(400, "Invalid or expired OTP");
     }
 
-    await assertValidOtp(normalizedEmail, otp);
+    await assertValidOtp(normalizedEmail, otp, "password_reset");
 
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-    await updateUserPassword(user.id, passwordHash);
+    await resetUserPasswordAndRevokeTokens(user.id, passwordHash);
 
     return {
         message: "Password reset successfully"

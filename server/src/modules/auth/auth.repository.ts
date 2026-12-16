@@ -52,15 +52,36 @@ export const verifyUserEmail = async (
     return result.rows[0] ?? null;
 };
 
-export const updateUserPassword = async (
+export const resetUserPasswordAndRevokeTokens = async (
     userId: string,
     passwordHash: string
 ): Promise<void> => {
-    await pool.query(
-        `UPDATE users
-         SET password_hash = $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [passwordHash, userId]
-    );
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        await client.query(
+            `UPDATE users
+             SET password_hash = $1,
+                 updated_at = NOW()
+             WHERE id = $2`,
+            [passwordHash, userId]
+        );
+
+        await client.query(
+            `UPDATE refresh_tokens
+             SET revoked_at = NOW()
+             WHERE user_id = $1
+               AND revoked_at IS NULL`,
+            [userId]
+        );
+
+        await client.query("COMMIT");
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 };

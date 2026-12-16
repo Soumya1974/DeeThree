@@ -1,14 +1,24 @@
 import resend from "../shared/config/resend";
 
-export const sendVerificationEmail = async (
-    email: string,
-    otp: string
-): Promise<string> => {
+interface OtpEmailOptions {
+    to: string;
+    subject: string;
+    heading: string;
+    intro: string;
+    otp: string;
+}
 
+const sendOtpEmail = async ({
+    to,
+    subject,
+    heading,
+    intro,
+    otp
+}: OtpEmailOptions): Promise<string> => {
     const { data, error } = await resend.emails.send({
         from: process.env.EMAIL_FROM!,
-        to: email,
-        subject: "Verify your email address",   
+        to,
+        subject,
         html: `
 <!DOCTYPE html>
 <html>
@@ -24,12 +34,12 @@ export const sendVerificationEmail = async (
                     <tr>
                         <td align="center" style="padding:36px 32px 20px; border-bottom:1px solid #dadce0;">
                             <div style="font-size:24px; font-weight:600; color:#22c55e; margin-bottom:16px;">Constant</div>
-                            <div style="font-size:22px; line-height:30px; color:#202124;">Verify your email address</div>
+                            <div style="font-size:22px; line-height:30px; color:#202124;">${heading}</div>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding:24px 32px 32px; font-size:14px; line-height:22px; color:#3c4043;">
-                            <p style="margin:0;">Use the following code to verify your email address for your Constant account:</p>
+                            <p style="margin:0;">${intro}</p>
 
                             <div style="margin:28px 0; text-align:center; font-size:34px; line-height:42px; font-weight:600; letter-spacing:8px; color:#22c55e;">${otp}</div>
 
@@ -48,9 +58,9 @@ export const sendVerificationEmail = async (
 </body>
 </html>
         `,
-        text: `Verify your email address
+        text: `${heading}
 
-Your Constant verification code is: ${otp}
+Your Constant code is: ${otp}
 
 This code will expire in 5 minutes. Don't share it with anyone.
 If you didn't request this code, you can safely ignore this email.
@@ -67,4 +77,30 @@ The Constant team`
     }
 
     return data.id;
+};
+
+export const sendVerificationEmail = async (
+    email: string,
+    otp: string
+): Promise<string> => {
+    return sendOtpEmail({
+        to: email,
+        subject: "Verify your email address",
+        heading: "Verify your email address",
+        intro: "Use the following code to verify your email address for your Constant account:",
+        otp
+    });
+};
+
+export const sendPasswordResetEmail = async (
+    email: string,
+    otp: string
+): Promise<string> => {
+    return sendOtpEmail({
+        to: email,
+        subject: "Reset your password",
+        heading: "Reset your password",
+        intro: "Use the following code to reset your password for your Constant account:",
+        otp
+    });
 };
