@@ -6,7 +6,8 @@ import {
     handleUserLogin,
     handleUserReactivate,
     handleUserRegister,
-    handleVerifyEmail
+    handleVerifyEmail,
+    type AuthResponse
 } from "./auth.service";
 import type {
     ForgotPasswordInput,
@@ -18,6 +19,28 @@ import type {
 } from "./auth.validation";
 
 type TypedRequest<TBody> = Request<unknown, unknown, TBody>;
+
+const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+const sendAuthResponse = (
+    res: Response,
+    statusCode: number,
+    { user, accessToken, refreshToken }: AuthResponse
+) => {
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: REFRESH_COOKIE_MAX_AGE,
+        path: "/"
+    });
+
+    return res.status(statusCode).json({
+        success: true,
+        user,
+        accessToken
+    });
+};
 
 export const registerController = async (
     req: TypedRequest<RegisterInput>,
@@ -36,11 +59,7 @@ export const loginController = async (
     res: Response
 ) => {
     const data = await handleUserLogin(req.body);
-
-    return res.status(200).json({
-        success: true,
-        ...data
-    });
+    return sendAuthResponse(res, 200, data);
 };
 
 export const reactivateController = async (
@@ -48,11 +67,7 @@ export const reactivateController = async (
     res: Response
 ) => {
     const data = await handleUserReactivate(req.body);
-
-    return res.status(200).json({
-        success: true,
-        ...data
-    });
+    return sendAuthResponse(res, 200, data);
 };
 
 export const verifyEmailController = async (
@@ -61,11 +76,7 @@ export const verifyEmailController = async (
 ) => {
     const { email, otp } = req.body;
     const data = await handleVerifyEmail(email, otp);
-
-    return res.status(200).json({
-        success: true,
-        ...data
-    });
+    return sendAuthResponse(res, 200, data);
 };
 
 export const resendOtpController = async (
