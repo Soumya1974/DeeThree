@@ -85,3 +85,22 @@ export const resetUserPasswordAndRevokeTokens = async (
         client.release();
     }
 };
+
+export const findOrCreateGoogleUser = async (
+    name: string,
+    email: string,
+    googleId: string
+): Promise<User> => {
+    const result = await pool.query<User>(
+        `INSERT INTO users (name, email, google_id, email_verified_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (email) DO UPDATE
+         SET google_id = COALESCE(users.google_id, EXCLUDED.google_id),
+             email_verified_at = COALESCE(users.email_verified_at, NOW()),
+             updated_at = NOW()
+         RETURNING id, name, email, password_hash, google_id, email_verified_at, is_active, created_at, updated_at`,
+        [name, email, googleId]
+    );
+
+    return result.rows[0];
+};

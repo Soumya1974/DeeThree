@@ -91,6 +91,7 @@ authRouter.post(
 
 authRouter.get(
     "/google",
+    authRateLimiter,
     handleGoogleLogin
 )
 

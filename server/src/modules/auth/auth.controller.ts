@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import {
     handleForgotPassword,
+    handleGoogleCallback,
     handleResendOtp,
     handleResetPassword,
     handleUserLogin,
@@ -17,7 +18,12 @@ import type {
     ResetPasswordInput,
     VerifyEmailInput
 } from "./auth.validation";
+import { CodeChallengeMethod } from "google-auth-library";
 import { googleOAuthClient } from "../../shared/config/googleOAuth";
+import { storeOAuthData } from "../../utils/oauthStore";
+import { generateCodeChallenge, generateCodeVerifier, generateOAuthState } from "../../utils/pkce";
+import type { GoogleCallbackQuery } from "./auth.types";
+import { AppError } from "../../shared/errors/AppError";
 
 type TypedRequest<TBody> = Request<unknown, unknown, TBody>;
 
@@ -118,18 +124,56 @@ export const resetPasswordController = async (
     });
 };
 
-export const handleGoogleLogin = (
+export const googleLoginController = async (
     req: Request,
     res: Response
 ) => {
+    const state = generateOAuthState();
+    const verifier = generateCodeVerifier();
+    const challenge = generateCodeChallenge(verifier);
+
+    await storeOAuthData(state, verifier);
+
+    res.cookie("google_oauth_state", state, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 5 * 60 * 1000,
+        path: "/api/auth/google/callback"
+    });
+
     const url = googleOAuthClient.generateAuthUrl({
         access_type: "online",
-        scope: [
-            "openid",
-            "email",
-            "profile"
-        ]
+        scope: ["openid", "email", "profile"],
+        state,
+        code_challenge: challenge,
+        code_challenge_method: CodeChallengeMethod.S256
     });
 
     res.redirect(url);
+};
+
+export const googleCallbackController = async (
+    req: Request<{}, {}, {}, GoogleCallbackQuery>,
+    res: Response
+) => {
+    const { code, state, error } = req.query;
+    const cookieState =
+        typeof req.cookies?.google_oauth_state === "string"
+            ? req.cookies.google_oauth_state
+            : undefined;
+
+    res.clearCookie("google_oauth_state", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/api/auth/google/callback"
+    });
+
+    if (error) {
+        throw new AppError(400, "Google authentication failed or was cancelled");
+    }
+
+    const data = await handleGoogleCallback({ code, state, cookieState });
+    return sendAuthResponse(res, 200, data);
 };

@@ -1,10 +1,13 @@
+import crypto from "crypto";
 import bcrypt from "bcrypt";
 import { generateAccessToken, generateRefreshToken } from "../../utils/jwt";
-import { createUser, findUserByEmail, reactivateUser, resetUserPasswordAndRevokeTokens, verifyUserEmail } from "./auth.repository";
+import { createUser, findOrCreateGoogleUser, findUserByEmail, reactivateUser, resetUserPasswordAndRevokeTokens, verifyUserEmail } from "./auth.repository";
 import { AppError } from "../../shared/errors/AppError";
-import type { GetUser, LoginInput, RegisterInput, ResetPasswordInput, User } from "./auth.types";
+import type { GetUser, GoogleCallbackInput, LoginInput, RegisterInput, ResetPasswordInput, User } from "./auth.types";
 import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp, type OtpPurpose } from "./auth.otp";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../../services/email.service";
+import { googleOAuthClient } from "../../shared/config/googleOAuth";
+import { consumeOAuthData } from "../../utils/oauthStore";
 
 const SALT_ROUNDS = 10;
 
@@ -138,7 +141,7 @@ export const handleUserLogin = async ({
     if (!user.email_verified_at) {
         throw new AppError(403, "Please verify your email");
     }
-    
+
     return buildAuthResponse(user);
 };
 
@@ -242,4 +245,57 @@ export const handleResetPassword = async ({
     return {
         message: "Password reset successfully"
     };
+};
+
+const statesMatch = (a: string, b: string): boolean => {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+};
+
+export const handleGoogleCallback = async ({
+    code,
+    state,
+    cookieState
+}: GoogleCallbackInput): Promise<AuthResponse> => {
+    if (!code || !state || !cookieState || !statesMatch(state, cookieState)) {
+        throw new AppError(400, "Invalid Google OAuth state or code");
+    }
+
+    const codeVerifier = await consumeOAuthData(state);
+    if (!codeVerifier) {
+        throw new AppError(400, "Expired or invalid Google OAuth session");
+    }
+
+    const { tokens } = await googleOAuthClient.getToken({
+        code,
+        codeVerifier,
+        redirect_uri: process.env.GOOGLE_CALLBACK_URL
+    });
+
+    if (!tokens.id_token) {
+        throw new AppError(401, "Google ID token missing");
+    }
+
+    const ticket = await googleOAuthClient.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: process.env.GOOGLE_CLIENT_ID
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email || !payload.email_verified) {
+        throw new AppError(401, "Verified Google account email is required");
+    }
+
+    const user = await findOrCreateGoogleUser(
+        payload.name?.trim() || payload.email.split("@")[0],
+        payload.email.trim().toLowerCase(),
+        payload.sub
+    );
+
+    if (!user.is_active) {
+        throw new AppError(403, "Account is deactivated. Please reactivate your account");
+    }
+
+    return buildAuthResponse(user);
 };

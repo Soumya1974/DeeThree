@@ -1,10 +1,12 @@
 import express from "express";
+import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/errorHandler.ts";
 import { AppError } from "../shared/errors/AppError.ts";
 
 const app = express();
 app.set("trust proxy", 1);
 app.use(express.json( { limit: "10kb"} ));
+app.use(cookieParser());
 
 
 

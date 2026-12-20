@@ -39,3 +39,15 @@ export interface ResetPasswordInput {
     otp: string;
     newPassword: string;
 }
+
+export interface GoogleCallbackQuery {
+    code?: string;
+    state?: string;
+    error?: string;
+}
+
+export interface GoogleCallbackInput {
+    code?: string;
+    state?: string;
+    cookieState?: string;
+}
