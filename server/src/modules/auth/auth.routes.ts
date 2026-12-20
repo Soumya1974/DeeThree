@@ -3,6 +3,7 @@ import { validate } from "../../middlewares/validate.middleware";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import {
     forgotPasswordController,
+    handleGoogleLogin,
     loginController,
     reactivateController,
     registerController,
@@ -87,5 +88,10 @@ authRouter.post(
     validate(resetPasswordSchema),
     resetPasswordController
 );
+
+authRouter.get(
+    "/google",
+    handleGoogleLogin
+)
 
 export default authRouter;

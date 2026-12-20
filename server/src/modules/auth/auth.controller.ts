@@ -17,6 +17,7 @@ import type {
     ResetPasswordInput,
     VerifyEmailInput
 } from "./auth.validation";
+import { googleOAuthClient } from "../../shared/config/googleOAuth";
 
 type TypedRequest<TBody> = Request<unknown, unknown, TBody>;
 
@@ -115,4 +116,20 @@ export const resetPasswordController = async (
         success: true,
         ...data
     });
+};
+
+export const handleGoogleLogin = (
+    req: Request,
+    res: Response
+) => {
+    const url = googleOAuthClient.generateAuthUrl({
+        access_type: "online",
+        scope: [
+            "openid",
+            "email",
+            "profile"
+        ]
+    });
+
+    res.redirect(url);
 };
