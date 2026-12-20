@@ -1,18 +1,33 @@
 import jwt from "jsonwebtoken";
 
-// ! Not null accertion: "Trust me, this value will not be null or undefined."
 const ACCESS_SECRET = process.env.ACCESS_SECRET!;
 const REFRESH_SECRET = process.env.REFRESH_SECRET!;
 
-export const generateAccessToken = (userId: string) => {
+export interface AccessTokenPayload {
+    id: string;
+    name: string;
+    email: string;
+    isVerified: boolean;
+}
+
+export interface RefreshTokenPayload {
+    userId: string;
+}
+
+export const generateAccessToken = (payload: AccessTokenPayload): string => {
     return jwt.sign(
-        { userId },
+        {
+            id: payload.id,
+            name: payload.name,
+            email: payload.email,
+            isVerified: payload.isVerified
+        },
         ACCESS_SECRET,
         { expiresIn: "15m" }
     );
 };
 
-export const generateRefreshToken = (userId: string) => {
+export const generateRefreshToken = (userId: string): string => {
     return jwt.sign(
         { userId },
         REFRESH_SECRET,
@@ -20,6 +35,6 @@ export const generateRefreshToken = (userId: string) => {
     );
 };
 
-export const verifyAccessToken = (token: string) => {
-    return jwt.verify(token, ACCESS_SECRET);
+export const verifyAccessToken = (token: string): AccessTokenPayload => {
+    return jwt.verify(token, ACCESS_SECRET) as AccessTokenPayload;
 };

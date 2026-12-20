@@ -17,8 +17,13 @@ import type {
     VerifyEmailInput
 } from "./auth.validation";
 
-export const registerController = async (req: Request, res: Response) => {
-    const data = await handleUserRegister(req.body as RegisterInput);
+type TypedRequest<TBody> = Request<unknown, unknown, TBody>;
+
+export const registerController = async (
+    req: TypedRequest<RegisterInput>,
+    res: Response
+) => {
+    const data = await handleUserRegister(req.body);
 
     return res.status(201).json({
         success: true,
@@ -26,8 +31,11 @@ export const registerController = async (req: Request, res: Response) => {
     });
 };
 
-export const loginController = async (req: Request, res: Response) => {
-    const data = await handleUserLogin(req.body as LoginInput);
+export const loginController = async (
+    req: TypedRequest<LoginInput>,
+    res: Response
+) => {
+    const data = await handleUserLogin(req.body);
 
     return res.status(200).json({
         success: true,
@@ -35,8 +43,11 @@ export const loginController = async (req: Request, res: Response) => {
     });
 };
 
-export const reactivateController = async (req: Request, res: Response) => {
-    const data = await handleUserReactivate(req.body as LoginInput);
+export const reactivateController = async (
+    req: TypedRequest<LoginInput>,
+    res: Response
+) => {
+    const data = await handleUserReactivate(req.body);
 
     return res.status(200).json({
         success: true,
@@ -44,8 +55,11 @@ export const reactivateController = async (req: Request, res: Response) => {
     });
 };
 
-export const verifyEmailController = async (req: Request, res: Response) => {
-    const { email, otp } = req.body as VerifyEmailInput;
+export const verifyEmailController = async (
+    req: TypedRequest<VerifyEmailInput>,
+    res: Response
+) => {
+    const { email, otp } = req.body;
     const data = await handleVerifyEmail(email, otp);
 
     return res.status(200).json({
@@ -54,8 +68,11 @@ export const verifyEmailController = async (req: Request, res: Response) => {
     });
 };
 
-export const resendOtpController = async (req: Request, res: Response) => {
-    const { email } = req.body as ResendOtpInput;
+export const resendOtpController = async (
+    req: TypedRequest<ResendOtpInput>,
+    res: Response
+) => {
+    const { email } = req.body;
     const data = await handleResendOtp(email);
 
     return res.status(200).json({
@@ -64,8 +81,11 @@ export const resendOtpController = async (req: Request, res: Response) => {
     });
 };
 
-export const forgotPasswordController = async (req: Request, res: Response) => {
-    const { email } = req.body as ForgotPasswordInput;
+export const forgotPasswordController = async (
+    req: TypedRequest<ForgotPasswordInput>,
+    res: Response
+) => {
+    const { email } = req.body;
     const data = await handleForgotPassword(email);
 
     return res.status(200).json({
@@ -74,8 +94,11 @@ export const forgotPasswordController = async (req: Request, res: Response) => {
     });
 };
 
-export const resetPasswordController = async (req: Request, res: Response) => {
-    const data = await handleResetPassword(req.body as ResetPasswordInput);
+export const resetPasswordController = async (
+    req: TypedRequest<ResetPasswordInput>,
+    res: Response
+) => {
+    const data = await handleResetPassword(req.body);
 
     return res.status(200).json({
         success: true,

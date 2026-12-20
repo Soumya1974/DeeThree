@@ -19,15 +19,26 @@ export interface RegisterResponse {
     email: string;
 }
 
-const buildAuthResponse = (user: GetUser): AuthResponse => ({
-    user: {
-        id: user.id,
-        name: user.name,
-        email: user.email
-    },
-    accessToken: generateAccessToken(user.id),
-    refreshToken: generateRefreshToken(user.id)
-});
+const buildAuthResponse = (
+    user: Pick<User, "id" | "name" | "email" | "email_verified_at">
+): AuthResponse => {
+    const isVerified = Boolean(user.email_verified_at);
+
+    return {
+        user: {
+            id: user.id,
+            name: user.name,
+            email: user.email
+        },
+        accessToken: generateAccessToken({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            isVerified
+        }),
+        refreshToken: generateRefreshToken(user.id)
+    };
+};
 
 const verifyUserCredentials = async (
     email: string,
