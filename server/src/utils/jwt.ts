@@ -38,3 +38,7 @@ export const generateRefreshToken = (userId: string): string => {
 export const verifyAccessToken = (token: string): AccessTokenPayload => {
     return jwt.verify(token, ACCESS_SECRET) as AccessTokenPayload;
 };
+
+export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
+    return jwt.verify(token, REFRESH_SECRET) as RefreshTokenPayload;
+};

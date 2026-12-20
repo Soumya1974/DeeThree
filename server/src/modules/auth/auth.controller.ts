@@ -5,6 +5,7 @@ import {
     handleResendOtp,
     handleResetPassword,
     handleUserLogin,
+    handleUserLogout,
     handleUserReactivate,
     handleUserRegister,
     handleVerifyEmail,
@@ -176,4 +177,25 @@ export const googleCallbackController = async (
 
     const data = await handleGoogleCallback({ code, state, cookieState });
     return sendAuthResponse(res, 200, data);
+};
+
+export const logoutController = async (req: Request, res: Response) => {
+    const refreshToken =
+        typeof req.cookies?.refreshToken === "string"
+            ? req.cookies.refreshToken
+            : undefined;
+
+    const data = await handleUserLogout(refreshToken);
+
+    res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/"
+    });
+
+    return res.status(200).json({
+        success: true,
+        ...data
+    });
 };

@@ -3,8 +3,10 @@ import { validate } from "../../middlewares/validate.middleware";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import {
     forgotPasswordController,
-    handleGoogleLogin,
+    googleCallbackController,
+    googleLoginController,
     loginController,
+    logoutController,
     reactivateController,
     registerController,
     resendOtpController,
@@ -89,10 +91,22 @@ authRouter.post(
     resetPasswordController
 );
 
-authRouter.get(
-    "/google",
+authRouter.post(
+    "/auth/logout",
     authRateLimiter,
-    handleGoogleLogin
-)
+    logoutController
+);
+
+authRouter.get(
+    "/auth/google",
+    authRateLimiter,
+    googleLoginController
+);
+
+authRouter.get(
+    "/auth/google/callback",
+    authRateLimiter,
+    googleCallbackController
+);
 
 export default authRouter;

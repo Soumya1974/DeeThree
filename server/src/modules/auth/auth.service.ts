@@ -1,7 +1,16 @@
 import crypto from "crypto";
 import bcrypt from "bcrypt";
-import { generateAccessToken, generateRefreshToken } from "../../utils/jwt";
-import { createUser, findOrCreateGoogleUser, findUserByEmail, reactivateUser, resetUserPasswordAndRevokeTokens, verifyUserEmail } from "./auth.repository";
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "../../utils/jwt";
+import {
+    createUser,
+    deleteAllUserRefreshTokens,
+    findOrCreateGoogleUser,
+    findUserByEmail,
+    reactivateUser,
+    resetUserPasswordAndRevokeTokens,
+    saveRefreshToken,
+    verifyUserEmail
+} from "./auth.repository";
 import { AppError } from "../../shared/errors/AppError";
 import type { GetUser, GoogleCallbackInput, LoginInput, RegisterInput, ResetPasswordInput, User } from "./auth.types";
 import { clearOtpIfMatches, generateOtp, storeOtp, verifyOtp, type OtpPurpose } from "./auth.otp";
@@ -22,10 +31,22 @@ export interface RegisterResponse {
     email: string;
 }
 
-const buildAuthResponse = (
+const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Pre-hash with SHA-256 so bcrypt's 72-byte limit never truncates the JWT.
+const preHashToken = (token: string): string => {
+    return crypto.createHash("sha256").update(token).digest("hex");
+};
+
+const buildAuthResponse = async (
     user: Pick<User, "id" | "name" | "email" | "email_verified_at">
-): AuthResponse => {
+): Promise<AuthResponse> => {
     const isVerified = Boolean(user.email_verified_at);
+    const refreshToken = generateRefreshToken(user.id);
+    const tokenHash = await bcrypt.hash(preHashToken(refreshToken), SALT_ROUNDS);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+
+    await saveRefreshToken(user.id, tokenHash, expiresAt);
 
     return {
         user: {
@@ -39,7 +60,7 @@ const buildAuthResponse = (
             email: user.email,
             isVerified
         }),
-        refreshToken: generateRefreshToken(user.id)
+        refreshToken
     };
 };
 
@@ -142,7 +163,7 @@ export const handleUserLogin = async ({
         throw new AppError(403, "Please verify your email");
     }
 
-    return buildAuthResponse(user);
+    return await buildAuthResponse(user);
 };
 
 export const handleUserReactivate = async ({
@@ -161,7 +182,7 @@ export const handleUserReactivate = async ({
 
     await reactivateUser(user.id);
 
-    return buildAuthResponse(user);
+    return await buildAuthResponse(user);
 };
 
 const assertValidOtp = async (
@@ -203,7 +224,7 @@ export const handleVerifyEmail = async (
         throw new AppError(400, "Email verification failed");
     }
 
-    return buildAuthResponse(verifiedUser);
+    return await buildAuthResponse(verifiedUser);
 };
 
 export const handleForgotPassword = async (
@@ -297,5 +318,23 @@ export const handleGoogleCallback = async ({
         throw new AppError(403, "Account is deactivated. Please reactivate your account");
     }
 
-    return buildAuthResponse(user);
+    return await buildAuthResponse(user);
+};
+
+export const handleUserLogout = async (
+    refreshToken?: string
+): Promise<{ message: string }> => {
+    
+    if (!refreshToken) {
+        return { message: "Logged out successfully" };
+    }
+
+    try {
+        const { userId } = verifyRefreshToken(refreshToken);
+        await deleteAllUserRefreshTokens(userId);
+    } catch {
+        // Ignore expired/invalid tokens; cookie will still be cleared.
+    }
+
+    return { message: "Logged out successfully" };
 };

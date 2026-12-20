@@ -104,3 +104,25 @@ export const findOrCreateGoogleUser = async (
 
     return result.rows[0];
 };
+
+export const saveRefreshToken = async (
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date
+): Promise<void> => {
+    await pool.query(
+        `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [userId, tokenHash, expiresAt]
+    );
+};
+
+export const deleteAllUserRefreshTokens = async (
+    userId: string
+): Promise<void> => {
+    await pool.query(
+        `DELETE FROM refresh_tokens
+         WHERE user_id = $1`,
+        [userId]
+    );
+};
