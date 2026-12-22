@@ -2,10 +2,11 @@ import crypto from "crypto";
 import bcrypt from "bcrypt";
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "../../utils/jwt";
 import {
-    createUser,
+    createUserWithProfile,
     deleteAllUserRefreshTokens,
     findOrCreateGoogleUser,
     findUserByEmail,
+    isUsernameTaken,
     reactivateUser,
     resetUserPasswordAndRevokeTokens,
     saveRefreshToken,
@@ -39,7 +40,7 @@ const preHashToken = (token: string): string => {
 };
 
 const buildAuthResponse = async (
-    user: Pick<User, "id" | "name" | "email" | "email_verified_at">
+    user: Pick<User, "id" | "email" | "username" | "email_verified_at">
 ): Promise<AuthResponse> => {
     const isVerified = Boolean(user.email_verified_at);
     const refreshToken = generateRefreshToken(user.id);
@@ -51,12 +52,12 @@ const buildAuthResponse = async (
     return {
         user: {
             id: user.id,
-            name: user.name,
-            email: user.email
+            email: user.email,
+            username: user.username
         },
         accessToken: generateAccessToken({
             id: user.id,
-            name: user.name,
+            username: user.username,
             email: user.email,
             isVerified
         }),
@@ -106,7 +107,7 @@ const issueAndSendOtp = async (
 };
 
 export const handleUserRegister = async ({
-    name,
+    username,
     email,
     password
 }: RegisterInput): Promise<RegisterResponse> => {
@@ -119,9 +120,13 @@ export const handleUserRegister = async ({
         throw new AppError(409, "Email is already registered");
     }
 
+    if (await isUsernameTaken(username)) {
+        throw new AppError(409, "Username is already taken");
+    }
+
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    await createUser(name, normalizedEmail, passwordHash);
+    await createUserWithProfile(username, normalizedEmail, passwordHash);
 
     await issueAndSendOtp(normalizedEmail);
 

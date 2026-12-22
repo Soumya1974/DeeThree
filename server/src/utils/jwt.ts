@@ -5,7 +5,7 @@ const REFRESH_SECRET = process.env.REFRESH_SECRET!;
 
 export interface AccessTokenPayload {
     id: string;
-    name: string;
+    username: string;
     email: string;
     isVerified: boolean;
 }
@@ -18,7 +18,7 @@ export const generateAccessToken = (payload: AccessTokenPayload): string => {
     return jwt.sign(
         {
             id: payload.id,
-            name: payload.name,
+            username: payload.username,
             email: payload.email,
             isVerified: payload.isVerified
         },

@@ -1,7 +1,7 @@
 export interface User {
     id: string;
-    name: string;
     email: string;
+    username: string;
     password_hash: string | null;
     google_id: string | null;
     email_verified_at: Date | null;
@@ -12,19 +12,19 @@ export interface User {
 
 export interface GetUser {
     id: string;
-    name: string;
     email: string;
+    username: string;
 }
 
 export interface VerifiedUser {
     id: string;
-    name: string;
     email: string;
+    username: string;
     email_verified_at: Date;
 }
 
 export interface RegisterInput {
-    name: string;
+    username: string;
     email: string;
     password: string;
 }

@@ -4,9 +4,19 @@ const emailField = z.string().trim().toLowerCase().email().max(255);
 const passwordField = z.string().min(8).max(72);
 const otpField = z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits");
 
+const usernameField = z
+    .string()
+    .trim()
+    .min(3)
+    .max(30)
+    .regex(
+        /^[a-zA-Z0-9_]{3,30}$/,
+        "Username must be 3-30 characters and contain only letters, numbers, and underscores"
+    );
+
 export const registerSchema = z.object({
     body: z.object({
-        name: z.string().trim().min(3).max(100),
+        username: usernameField,
         email: emailField,
         password: passwordField
     })

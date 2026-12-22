@@ -1,30 +1,114 @@
+import crypto from "crypto";
 import { pool } from "../../shared/db/pool";
+import type { PoolClient } from "pg";
 import type { User, GetUser, VerifiedUser } from "./auth.types";
+
+const sanitizeUsernameBase = (raw: string): string => {
+    const cleaned = raw
+        .trim()
+        .replace(/[^a-zA-Z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+
+    if (cleaned.length >= 3) {
+        return cleaned.slice(0, 30);
+    }
+
+    return `${cleaned || "user"}_${crypto.randomBytes(2).toString("hex")}`.slice(0, 30);
+};
+
+const generateUniqueUsername = async (
+    client: PoolClient,
+    rawBase: string
+): Promise<string> => {
+    const base = sanitizeUsernameBase(rawBase);
+
+    const existingBase = await client.query(
+        `SELECT 1 FROM profiles WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+        [base]
+    );
+
+    if (existingBase.rowCount === 0) {
+        return base;
+    }
+
+    for (let i = 0; i < 5; i++) {
+        const suffix = `_${crypto.randomBytes(2).toString("hex")}`;
+        const candidate = `${base.slice(0, 30 - suffix.length)}${suffix}`;
+
+        const exists = await client.query(
+            `SELECT 1 FROM profiles WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+            [candidate]
+        );
+
+        if (exists.rowCount === 0) {
+            return candidate;
+        }
+    }
+
+    return `user_${crypto.randomBytes(4).toString("hex")}`;
+};
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
     const result = await pool.query<User>(
-        `SELECT id, name, email, password_hash, google_id, email_verified_at, is_active, created_at, updated_at
-         FROM users
-         WHERE email = $1`,
+        `SELECT u.id, u.email, p.username, u.password_hash, u.google_id,
+                u.email_verified_at, u.is_active, u.created_at, u.updated_at
+         FROM users u
+         INNER JOIN profiles p ON p.user_id = u.id
+         WHERE u.email = $1`,
         [email]
     );
 
     return result.rows[0] ?? null;
 };
 
-export const createUser = async (
-    name: string,
-    email: string,
-    passwordHash: string,
-): Promise<GetUser> => {
-    const result = await pool.query<GetUser>(
-        `INSERT INTO users (name, email, password_hash)
-         VALUES ($1, $2, $3)
-         RETURNING id, name, email`,
-        [name, email, passwordHash]
+export const isUsernameTaken = async (username: string): Promise<boolean> => {
+    const result = await pool.query(
+        `SELECT 1 FROM profiles WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+        [username]
     );
 
-    return result.rows[0];
+    return (result.rowCount ?? 0) > 0;
+};
+
+export const createUserWithProfile = async (
+    username: string,
+    email: string,
+    passwordHash: string
+): Promise<GetUser> => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const userResult = await client.query<{ id: string; email: string }>(
+            `INSERT INTO users (email, password_hash)
+             VALUES ($1, $2)
+             RETURNING id, email`,
+            [email, passwordHash]
+        );
+
+        const user = userResult.rows[0];
+
+        const profileResult = await client.query<{ username: string }>(
+            `INSERT INTO profiles (user_id, username)
+             VALUES ($1, $2)
+             RETURNING username`,
+            [user.id, username]
+        );
+
+        await client.query("COMMIT");
+
+        return {
+            id: user.id,
+            username: profileResult.rows[0].username,
+            email: user.email,
+        };
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 };
 
 export const reactivateUser = async (userId: string): Promise<void> => {
@@ -40,12 +124,14 @@ export const verifyUserEmail = async (
     id: string
 ): Promise<VerifiedUser | null> => {
     const result = await pool.query<VerifiedUser>(
-        `UPDATE users
+        `UPDATE users u
          SET email_verified_at = NOW(),
-            updated_at = NOW()
-         WHERE id = $1
-           AND email_verified_at IS NULL
-         RETURNING id, name, email, email_verified_at`,
+             updated_at = NOW()
+         FROM profiles p
+         WHERE u.id = $1
+           AND p.user_id = u.id
+           AND u.email_verified_at IS NULL
+         RETURNING u.id, u.email, p.username, u.email_verified_at`,
         [id]
     );
 
@@ -87,22 +173,60 @@ export const resetUserPasswordAndRevokeTokens = async (
 };
 
 export const findOrCreateGoogleUser = async (
-    name: string,
+    usernameBase: string,
     email: string,
     googleId: string
 ): Promise<User> => {
-    const result = await pool.query<User>(
-        `INSERT INTO users (name, email, google_id, email_verified_at)
-         VALUES ($1, $2, $3, NOW())
-         ON CONFLICT (email) DO UPDATE
-         SET google_id = COALESCE(users.google_id, EXCLUDED.google_id),
-             email_verified_at = COALESCE(users.email_verified_at, NOW()),
-             updated_at = NOW()
-         RETURNING id, name, email, password_hash, google_id, email_verified_at, is_active, created_at, updated_at`,
-        [name, email, googleId]
-    );
+    const client = await pool.connect();
 
-    return result.rows[0];
+    try {
+        await client.query("BEGIN");
+
+        const userResult = await client.query<Omit<User, "username">>(
+            `INSERT INTO users (email, google_id, email_verified_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT (email) DO UPDATE
+             SET google_id = COALESCE(users.google_id, EXCLUDED.google_id),
+                 email_verified_at = COALESCE(users.email_verified_at, NOW()),
+                 updated_at = NOW()
+             RETURNING id, email, password_hash, google_id, email_verified_at, is_active, created_at, updated_at`,
+            [email, googleId]
+        );
+
+        const user = userResult.rows[0];
+
+        const existingProfile = await client.query<{ username: string }>(
+            `SELECT username FROM profiles WHERE user_id = $1`,
+            [user.id]
+        );
+
+        let username: string;
+
+        if (existingProfile.rows[0]) {
+            username = existingProfile.rows[0].username;
+        } else {
+            const uniqueUsername = await generateUniqueUsername(client, usernameBase);
+            const createdProfile = await client.query<{ username: string }>(
+                `INSERT INTO profiles (user_id, username)
+                 VALUES ($1, $2)
+                 RETURNING username`,
+                [user.id, uniqueUsername]
+            );
+            username = createdProfile.rows[0].username;
+        }
+
+        await client.query("COMMIT");
+
+        return {
+            ...user,
+            username
+        };
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 };
 
 export const saveRefreshToken = async (
