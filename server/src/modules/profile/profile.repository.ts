@@ -1,13 +1,16 @@
 import { pool } from "../../shared/db/pool";
-import { Profile } from "./profile.types";
+import type { Profile, UpdateProfileInput } from "./profile.types";
+
+const PROFILE_COLUMNS =
+    "user_id, username, avatar_key, banner_key, bio, website_url, follower_count, following_count, created_at, updated_at";
 
 export const findProfileByUserId = async (
     userId: string
 ): Promise<Profile | null> => {
     const result = await pool.query<Profile>(
-        `SELECT user_id, username, avatar_key, banner_key, bio, follower_count, following_count, website_url, created_at, updated_at
-     FROM profiles
-     WHERE user_id = $1`,
+        `SELECT ${PROFILE_COLUMNS}
+         FROM profiles
+         WHERE user_id = $1`,
         [userId]
     );
 
@@ -18,10 +21,9 @@ export const findProfileByUsername = async (
     username: string
 ): Promise<Profile | null> => {
     const result = await pool.query<Profile>(
-        `SELECT 
-        user_id, username, avatar_key, banner_key, bio, website_url, follower_count, following_count, created_at, updated_at
-     FROM profiles
-     WHERE LOWER(username) = LOWER($1)`,
+        `SELECT ${PROFILE_COLUMNS}
+         FROM profiles
+         WHERE LOWER(username) = LOWER($1)`,
         [username]
     );
 
@@ -32,13 +34,13 @@ export const isUsernameAvailable = async (
     username: string,
     userId: string
 ): Promise<boolean> => {
-    const result = await pool.query(
+    const result = await pool.query<{ available: boolean }>(
         `SELECT NOT EXISTS (
-        SELECT 1
-        FROM profiles
-        WHERE LOWER(username) = LOWER($1)
-        AND user_id != $2
-    ) AS available`,
+            SELECT 1
+            FROM profiles
+            WHERE LOWER(username) = LOWER($1)
+              AND user_id != $2
+         ) AS available`,
         [username, userId]
     );
 
@@ -46,39 +48,42 @@ export const isUsernameAvailable = async (
 };
 
 export const updateUserProfile = async (
-    user_id: string,
-    username?: string,
-    bio?: string,
-    website_url?: []
-): Promise<void> => {
-    // if(username !== undefined && bio !== undefined && website_url !== undefined )
-    const client = await pool.connect();
+    userId: string,
+    updates: UpdateProfileInput
+): Promise<Profile | null> => {
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-    try {
-        await client.query("BEGIN");
-
-        await client.query(
-            `UPDATE profiles
-            SET 
-                username = $1,
-                bio = $2,
-            WHERE user_id = $3`,
-            [username, bio, user_id]
-        )
-
-        await client.query(
-            `UPDATE profiles
-    SET links = links || $1::jsonb
-    WHERE user_id = $2
-        AND jsonb_array_length(links) < 3`,
-            [JSON.stringify(website_url), user_id]
-        )
-
-        await client.query("COMMIT");
-    } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-    } finally {
-        client.release();
+    if (updates.username !== undefined) {
+        fields.push(`username = $${paramIndex++}`);
+        values.push(updates.username);
     }
-}
+
+    if (updates.bio !== undefined) {
+        fields.push(`bio = $${paramIndex++}`);
+        values.push(updates.bio);
+    }
+
+    if (updates.website_url !== undefined) {
+        fields.push(`website_url = $${paramIndex++}::jsonb`);
+        values.push(JSON.stringify(updates.website_url));
+    }
+
+    if (fields.length === 0) {
+        return await findProfileByUserId(userId);
+    }
+
+    fields.push("updated_at = NOW()");
+    values.push(userId);
+
+    const result = await pool.query<Profile>(
+        `UPDATE profiles
+         SET ${fields.join(", ")}
+         WHERE user_id = $${paramIndex}
+         RETURNING ${PROFILE_COLUMNS}`,
+        values
+    );
+
+    return result.rows[0] ?? null;
+};

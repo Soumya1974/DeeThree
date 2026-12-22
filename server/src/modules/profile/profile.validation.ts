@@ -1,28 +1,50 @@
 import { z } from "zod";
 
-export const checkUsernameSchema = z.object({
-  username: z
+const usernameField = z
     .string()
     .trim()
     .min(3)
     .max(30)
-    .regex(/^[a-zA-Z0-9_]+$/),
+    .regex(
+        /^[a-zA-Z0-9_]{3,30}$/,
+        "Username must be 3-30 characters and contain only letters, numbers, and underscores"
+    );
+
+export const checkUsernameSchema = z.object({
+    params: z.object({
+        username: usernameField
+    })
 });
 
 const websiteLinkSchema = z.object({
-  name: z.string().trim().min(1).max(50),
-  url: z
-    .string()
-    .url()
-    .regex(/^https?:\/\//i, "URL must start with http:// or https://"),
+    name: z.string().trim().min(1).max(50),
+    url: z
+        .string()
+        .trim()
+        .url()
+        .regex(/^https?:\/\//i, "URL must start with http:// or https://")
 });
 
 export const updateProfileSchema = z.object({
-  username: z.string().trim().min(3).max(30).optional(),
-  bio: z.string().max(500).nullable().optional(),
-  website_url: z
-    .array(websiteLinkSchema)
-    .max(3, "You can add up to 3 links")
-    .nullable()
-    .optional(),
+    body: z
+        .object({
+            username: usernameField.optional(),
+            bio: z.string().trim().max(300).nullable().optional(),
+            website_url: z
+                .array(websiteLinkSchema)
+                .max(3, "You can add up to 3 links")
+                .optional()
+        })
+        .refine(
+            (data) =>
+                data.username !== undefined ||
+                data.bio !== undefined ||
+                data.website_url !== undefined,
+            {
+                message:
+                    "At least one field (username, bio, or website_url) must be provided"
+            }
+        )
 });
+
+export type UpdateProfileBody = z.infer<typeof updateProfileSchema>["body"];

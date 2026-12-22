@@ -1,0 +1,50 @@
+import { AppError } from "../../shared/errors/AppError";
+import {
+    findProfileByUserId,
+    findProfileByUsername,
+    isUsernameAvailable,
+    updateUserProfile
+} from "./profile.repository";
+import type { Profile, UpdateProfileInput } from "./profile.types";
+
+export const handleGetMyProfile = async (userId: string): Promise<Profile> => {
+    const profile = await findProfileByUserId(userId);
+
+    if (!profile) {
+        throw new AppError(404, "Profile not found");
+    }
+
+    return profile;
+};
+
+export const handleGetProfileByUsername = async (
+    username: string
+): Promise<Profile> => {
+    const profile = await findProfileByUsername(username);
+
+    if (!profile) {
+        throw new AppError(404, "Profile not found");
+    }
+
+    return profile;
+};
+
+export const handleUpdateProfile = async (
+    userId: string,
+    input: UpdateProfileInput
+): Promise<Profile> => {
+    if (input.username !== undefined) {
+        const available = await isUsernameAvailable(input.username, userId);
+        if (!available) {
+            throw new AppError(409, "Username is already taken");
+        }
+    }
+
+    const updatedProfile = await updateUserProfile(userId, input);
+
+    if (!updatedProfile) {
+        throw new AppError(404, "Profile not found");
+    }
+
+    return updatedProfile;
+};
