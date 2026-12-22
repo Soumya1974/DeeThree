@@ -40,13 +40,13 @@ export const handleGetFollowers = async (
     limit: number
 ): Promise<FollowListResponse> => {
     const offset = (page - 1) * limit;
-    const { items, total } = await getFollowersList(userId, limit, offset);
+    const { items, hasMore } = await getFollowersList(userId, limit, offset);
 
     return {
         items,
         page,
         limit,
-        total
+        hasMore
     };
 };
 
@@ -56,12 +56,12 @@ export const handleGetFollowing = async (
     limit: number
 ): Promise<FollowListResponse> => {
     const offset = (page - 1) * limit;
-    const { items, total } = await getFollowingList(userId, limit, offset);
+    const { items, hasMore } = await getFollowingList(userId, limit, offset);
 
     return {
         items,
         page,
         limit,
-        total
+        hasMore
     };
 };

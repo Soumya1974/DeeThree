@@ -9,5 +9,5 @@ export interface FollowListResponse {
     items: FollowUserSummary[];
     page: number;
     limit: number;
-    total: number;
+    hasMore: boolean;
 }

@@ -30,26 +30,35 @@ export const followUser = async (
             return false;
         }
 
-        const followingUpdate = await client.query(
-            `UPDATE profiles
-             SET total_following = total_following + 1
-             WHERE user_id = $1`,
-            [followerId]
+        // Lock both profile rows in deterministic order to prevent deadlocks
+        const lockResult = await client.query(
+            `SELECT user_id
+             FROM profiles
+             WHERE user_id IN ($1, $2)
+             ORDER BY user_id
+             FOR UPDATE`,
+            [followerId, followingId]
         );
 
-        const followersUpdate = await client.query(
-            `UPDATE profiles
-             SET total_followers = total_followers + 1
-             WHERE user_id = $1`,
-            [followingId]
-        );
-
-        if (
-            followingUpdate.rowCount !== 1 ||
-            followersUpdate.rowCount !== 1
-        ) {
+        if (lockResult.rowCount !== 2) {
             throw new AppError(404, "Profile not found");
         }
+
+        await client.query(
+            `UPDATE profiles
+             SET
+                 following_count = CASE
+                     WHEN user_id = $1 THEN following_count + 1
+                     ELSE following_count
+                 END,
+                 follower_count = CASE
+                     WHEN user_id = $2 THEN follower_count + 1
+                     ELSE follower_count
+                 END,
+                 updated_at = NOW()
+             WHERE user_id IN ($1, $2)`,
+            [followerId, followingId]
+        );
 
         await client.query("COMMIT");
         return true;
@@ -88,26 +97,35 @@ export const unfollowUser = async (
             return false;
         }
 
-        const followingUpdate = await client.query(
-            `UPDATE profiles
-             SET total_following = GREATEST(total_following - 1, 0)
-             WHERE user_id = $1`,
-            [followerId]
+        // Lock both profile rows in deterministic order to prevent deadlocks
+        const lockResult = await client.query(
+            `SELECT user_id
+             FROM profiles
+             WHERE user_id IN ($1, $2)
+             ORDER BY user_id
+             FOR UPDATE`,
+            [followerId, followingId]
         );
 
-        const followersUpdate = await client.query(
-            `UPDATE profiles
-             SET total_followers = GREATEST(total_followers - 1, 0)
-             WHERE user_id = $1`,
-            [followingId]
-        );
-
-        if (
-            followingUpdate.rowCount !== 1 ||
-            followersUpdate.rowCount !== 1
-        ) {
+        if (lockResult.rowCount !== 2) {
             throw new AppError(404, "Profile not found");
         }
+
+        await client.query(
+            `UPDATE profiles
+             SET
+                 following_count = CASE
+                     WHEN user_id = $1 THEN GREATEST(following_count - 1, 0)
+                     ELSE following_count
+                 END,
+                 follower_count = CASE
+                     WHEN user_id = $2 THEN GREATEST(follower_count - 1, 0)
+                     ELSE follower_count
+                 END,
+                 updated_at = NOW()
+             WHERE user_id IN ($1, $2)`,
+            [followerId, followingId]
+        );
 
         await client.query("COMMIT");
         return true;
@@ -123,29 +141,22 @@ export const getFollowersList = async (
     userId: string,
     limit: number,
     offset: number
-): Promise<{ items: FollowUserSummary[]; total: number }> => {
-    const [itemsResult, countResult] = await Promise.all([
-        pool.query<FollowUserSummary>(
-            `SELECT p.user_id, p.username, p.avatar_key, f.created_at AS followed_at
-             FROM follows f
-             INNER JOIN profiles p ON p.user_id = f.follower_id
-             WHERE f.following_id = $1
-             ORDER BY f.created_at DESC
-             LIMIT $2 OFFSET $3`,
-            [userId, limit, offset]
-        ),
-        
-        pool.query<{ total: number }>(
-            `SELECT COUNT(*)::int AS total
-             FROM follows
-             WHERE following_id = $1`,
-            [userId]
-        )
-    ]);
+): Promise<{ items: FollowUserSummary[]; hasMore: boolean }> => {
+    const result = await pool.query<FollowUserSummary>(
+        `SELECT p.user_id, p.username, p.avatar_key, f.created_at AS followed_at
+         FROM follows f
+         INNER JOIN profiles p ON p.user_id = f.follower_id
+         WHERE f.following_id = $1
+         ORDER BY f.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit + 1, offset]
+    );
+
+    const hasMore = result.rows.length > limit;
 
     return {
-        items: itemsResult.rows,
-        total: countResult.rows[0]?.total ?? 0
+        items: hasMore ? result.rows.slice(0, limit) : result.rows,
+        hasMore
     };
 };
 
@@ -153,27 +164,21 @@ export const getFollowingList = async (
     userId: string,
     limit: number,
     offset: number
-): Promise<{ items: FollowUserSummary[]; total: number }> => {
-    const [itemsResult, countResult] = await Promise.all([
-        pool.query<FollowUserSummary>(
-            `SELECT p.user_id, p.username, p.avatar_key, f.created_at AS followed_at
-             FROM follows f
-             INNER JOIN profiles p ON p.user_id = f.following_id
-             WHERE f.follower_id = $1
-             ORDER BY f.created_at DESC
-             LIMIT $2 OFFSET $3`,
-            [userId, limit, offset]
-        ),
-        pool.query<{ total: number }>(
-            `SELECT COUNT(*)::int AS total
-             FROM follows
-             WHERE follower_id = $1`,
-            [userId]
-        )
-    ]);
+): Promise<{ items: FollowUserSummary[]; hasMore: boolean }> => {
+    const result = await pool.query<FollowUserSummary>(
+        `SELECT p.user_id, p.username, p.avatar_key, f.created_at AS followed_at
+         FROM follows f
+         INNER JOIN profiles p ON p.user_id = f.following_id
+         WHERE f.follower_id = $1
+         ORDER BY f.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit + 1, offset]
+    );
+
+    const hasMore = result.rows.length > limit;
 
     return {
-        items: itemsResult.rows,
-        total: countResult.rows[0]?.total ?? 0
+        items: hasMore ? result.rows.slice(0, limit) : result.rows,
+        hasMore
     };
 };
