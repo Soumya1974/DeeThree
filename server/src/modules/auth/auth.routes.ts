@@ -8,6 +8,7 @@ import {
     loginController,
     logoutController,
     reactivateController,
+    refreshTokenController,
     registerController,
     resendOtpController,
     resetPasswordController,
@@ -89,6 +90,12 @@ authRouter.post(
     resetPasswordRateLimiter,
     validate(resetPasswordSchema),
     resetPasswordController
+);
+
+authRouter.post(
+    "/auth/refresh",
+    authRateLimiter,
+    refreshTokenController
 );
 
 authRouter.post(

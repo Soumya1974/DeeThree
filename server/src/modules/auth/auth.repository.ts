@@ -61,6 +61,19 @@ export const findUserByEmail = async (email: string): Promise<User | null> => {
     return result.rows[0] ?? null;
 };
 
+export const findUserById = async (id: string): Promise<User | null> => {
+    const result = await pool.query<User>(
+        `SELECT u.id, u.email, p.username, u.password_hash, u.google_id,
+                u.email_verified_at, u.is_active, u.created_at, u.updated_at
+         FROM users u
+         INNER JOIN profiles p ON p.user_id = u.id
+         WHERE u.id = $1`,
+        [id]
+    );
+
+    return result.rows[0] ?? null;
+};
+
 export const isUsernameTaken = async (username: string): Promise<boolean> => {
     const result = await pool.query(
         `SELECT 1 FROM profiles WHERE LOWER(username) = LOWER($1) LIMIT 1`,
@@ -239,6 +252,63 @@ export const saveRefreshToken = async (
          VALUES ($1, $2, $3)`,
         [userId, tokenHash, expiresAt]
     );
+};
+
+export const findActiveRefreshTokensByUserId = async (
+    userId: string
+): Promise<Array<{ id: string; token_hash: string }>> => {
+    const result = await pool.query<{ id: string; token_hash: string }>(
+        `SELECT id, token_hash
+         FROM refresh_tokens
+         WHERE user_id = $1
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         ORDER BY created_at DESC`,
+        [userId]
+    );
+
+    return result.rows;
+};
+
+export const rotateRefreshToken = async (
+    oldTokenId: string,
+    userId: string,
+    newTokenHash: string,
+    newExpiresAt: Date
+): Promise<boolean> => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const revokeResult = await client.query(
+            `UPDATE refresh_tokens
+             SET revoked_at = NOW()
+             WHERE id = $1
+               AND revoked_at IS NULL
+             RETURNING id`,
+            [oldTokenId]
+        );
+
+        if (revokeResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return false;
+        }
+
+        await client.query(
+            `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+             VALUES ($1, $2, $3)`,
+            [userId, newTokenHash, newExpiresAt]
+        );
+
+        await client.query("COMMIT");
+        return true;
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 };
 
 export const deleteAllUserRefreshTokens = async (

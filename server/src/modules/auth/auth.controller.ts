@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
     handleForgotPassword,
     handleGoogleCallback,
+    handleRefreshToken,
     handleResendOtp,
     handleResetPassword,
     handleUserLogin,
@@ -198,4 +199,14 @@ export const logoutController = async (req: Request, res: Response) => {
         success: true,
         ...data
     });
+};
+
+export const refreshTokenController = async (req: Request, res: Response) => {
+    const refreshToken =
+        typeof req.cookies?.refreshToken === "string"
+            ? req.cookies.refreshToken
+            : undefined;
+
+    const data = await handleRefreshToken(refreshToken);
+    return sendAuthResponse(res, 200, data);
 };

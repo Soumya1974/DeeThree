@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import type {} from "../../middlewares/auth.middleware";
 import { AppError } from "../../shared/errors/AppError";
 import {
     handleFollowUser,

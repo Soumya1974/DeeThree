@@ -4,11 +4,14 @@ import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from ".
 import {
     createUserWithProfile,
     deleteAllUserRefreshTokens,
+    findActiveRefreshTokensByUserId,
     findOrCreateGoogleUser,
     findUserByEmail,
+    findUserById,
     isUsernameTaken,
     reactivateUser,
     resetUserPasswordAndRevokeTokens,
+    rotateRefreshToken,
     saveRefreshToken,
     verifyUserEmail
 } from "./auth.repository";
@@ -342,4 +345,69 @@ export const handleUserLogout = async (
     }
 
     return { message: "Logged out successfully" };
+};
+
+export const handleRefreshToken = async (
+    refreshToken?: string
+): Promise<AuthResponse> => {
+    if (!refreshToken) {
+        throw new AppError(401, "Refresh token missing");
+    }
+
+    let userId: string;
+    try {
+        ({ userId } = verifyRefreshToken(refreshToken));
+    } catch {
+        throw new AppError(401, "Invalid or expired refresh token");
+    }
+
+    const user = await findUserById(userId);
+    if (!user || !user.is_active) {
+        throw new AppError(401, "Invalid or expired refresh token");
+    }
+
+    const digest = preHashToken(refreshToken);
+    const activeTokens = await findActiveRefreshTokensByUserId(userId);
+
+    let matchedTokenId: string | null = null;
+    for (const row of activeTokens) {
+        if (await bcrypt.compare(digest, row.token_hash)) {
+            matchedTokenId = row.id;
+            break;
+        }
+    }
+
+    if (!matchedTokenId) {
+        throw new AppError(401, "Invalid or expired refresh token");
+    }
+
+    const newRefreshToken = generateRefreshToken(user.id);
+    const newTokenHash = await bcrypt.hash(preHashToken(newRefreshToken), SALT_ROUNDS);
+    const newExpiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+
+    const rotated = await rotateRefreshToken(
+        matchedTokenId,
+        user.id,
+        newTokenHash,
+        newExpiresAt
+    );
+
+    if (!rotated) {
+        throw new AppError(401, "Invalid or expired refresh token");
+    }
+
+    return {
+        user: {
+            id: user.id,
+            email: user.email,
+            username: user.username
+        },
+        accessToken: generateAccessToken({
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            isVerified: Boolean(user.email_verified_at)
+        }),
+        refreshToken: newRefreshToken
+    };
 };
