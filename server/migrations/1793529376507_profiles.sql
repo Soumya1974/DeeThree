@@ -8,9 +8,15 @@ CREATE TABLE profiles (
     avatar_key TEXT,
     banner_key TEXT,
     bio VARCHAR(300),
-    
+
     website_url JSONB NOT NULL DEFAULT '[]'
         CHECK (jsonb_array_length(website_url) <= 3),
+
+    total_followers BIGINT NOT NULL DEFAULT 0
+        CHECK (total_followers >= 0),
+
+    total_following BIGINT NOT NULL DEFAULT 0
+        CHECK (total_following >= 0),
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

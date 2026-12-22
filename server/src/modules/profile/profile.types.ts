@@ -10,6 +10,8 @@ export interface Profile {
   banner_key: string | null;
   bio: string | null;
   website_url: websiteLink[];
+  total_followers: number;
+  total_following: number;
   created_at: Date;
   updated_at: Date;
 }

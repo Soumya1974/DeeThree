@@ -5,7 +5,7 @@ export const findProfileByUserId = async (
     userId: string
 ): Promise<Profile | null> => {
     const result = await pool.query<Profile>(
-        `SELECT user_id, username, avatar_key, banner_key, bio,     website_url, created_at, updated_at
+        `SELECT user_id, username, avatar_key, banner_key, bio, total_followers, total_following, website_url, created_at, updated_at
      FROM profiles
      WHERE user_id = $1`,
         [userId]
@@ -19,7 +19,7 @@ export const findProfileByUsername = async (
 ): Promise<Profile | null> => {
     const result = await pool.query<Profile>(
         `SELECT 
-        user_id, username, avatar_key, banner_key, bio,     website_url, created_at, updated_at
+        user_id, username, avatar_key, banner_key, bio, website_url, total_followers, total_following created_at, updated_at
      FROM profiles
      WHERE LOWER(username) = LOWER($1)`,
         [username]

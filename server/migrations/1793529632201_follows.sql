@@ -9,5 +9,9 @@ CREATE TABLE follows (
 
     CHECK (follower_id <> following_id)
 );
+
+CREATE INDEX idx_follows_following_id
+ON follows(following_id);
+
 -- Down Migration
 DROP TABLE follows;
