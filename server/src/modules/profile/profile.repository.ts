@@ -44,3 +44,41 @@ export const isUsernameAvailable = async (
 
     return result.rows[0].available;
 };
+
+export const updateUserProfile = async (
+    user_id: string,
+    username?: string,
+    bio?: string,
+    website_url?: []
+): Promise<void> => {
+    // if(username !== undefined && bio !== undefined && website_url !== undefined )
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        await client.query(
+            `UPDATE profiles
+            SET 
+                username = $1,
+                bio = $2,
+            WHERE user_id = $3`,
+            [username, bio, user_id]
+        )
+
+        await client.query(
+            `UPDATE profiles
+    SET links = links || $1::jsonb
+    WHERE user_id = $2
+        AND jsonb_array_length(links) < 3`,
+            [JSON.stringify(website_url), user_id]
+        )
+
+        await client.query("COMMIT");
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
+}

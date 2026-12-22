@@ -5,8 +5,10 @@ CREATE TABLE profiles (
         REFERENCES users(id) ON DELETE CASCADE,
 
     username VARCHAR(30) NOT NULL,
+
     avatar_key TEXT,
     banner_key TEXT,
+    
     bio VARCHAR(300),
 
     website_url JSONB NOT NULL DEFAULT '[]'
