@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type {} from "../../middlewares/auth.middleware";
+import type { } from "../../middlewares/auth.middleware";
 import { AppError } from "../../shared/errors/AppError";
 import {
     handleGetMyProfile,
@@ -49,3 +49,14 @@ export const updateProfileController = async (
         profile
     });
 };
+
+export const getAvatarPresignedUrlController = async (
+    req: Request,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    const url = await handleGetUploadSignedUrl()
+}

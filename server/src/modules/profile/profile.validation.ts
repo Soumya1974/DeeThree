@@ -47,4 +47,14 @@ export const updateProfileSchema = z.object({
         )
 });
 
+export const avatarUploadSchema = z.object({
+    body: z
+        .object({
+            filename: z.string().trim().min(1).max(255),
+            contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+            size: z.number().int().positive().max(5 * 1024 * 1024)
+        })
+        .strict()
+});
+
 export type UpdateProfileBody = z.infer<typeof updateProfileSchema>["body"];

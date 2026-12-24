@@ -3,11 +3,13 @@ import { requireAuth } from "../../middlewares/auth.middleware";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import {
+    getAvatarPresignedUrlController,
     getMyProfileController,
     getProfileByUsernameController,
     updateProfileController
 } from "./profile.controller";
 import {
+    avatarUploadSchema,
     checkUsernameSchema,
     updateProfileSchema
 } from "./profile.validation";
@@ -21,21 +23,21 @@ const profileUpdateRateLimiter = createRateLimiter({
 });
 
 const profileGetMeRateLimiter = createRateLimiter({
-    prefix: "profile_get",
+    prefix: "profile_getme",
     windowSeconds: 60,
     maxRequests: 100
 })
 
 const profileGetUserRateLimiter = createRateLimiter({
-    prefix: "profile_get",
+    prefix: "profile_getuser",
     windowSeconds: 60,
     maxRequests: 60
 })
 
 const avatarUploadRateLimiter = createRateLimiter({
-    prefix: "profile_get",
+    prefix: "profile_avatar",
     windowSeconds: 60,
-    maxRequests: 60
+    maxRequests: 5
 })
 
 profileRouter.get(
@@ -60,12 +62,12 @@ profileRouter.get(
     getProfileByUsernameController
 );
 
-// profileRouter.post(
-//     "/avatar/presigned-url",
-//     requireAuth,
-//     avatarUploadRateLimiter,
-//     validateAvatarUpload,
-//     getAvatarPresignedUrl
-// );
+profileRouter.post(
+    "/profiles/avatar/presigned-url",
+    requireAuth,
+    avatarUploadRateLimiter,
+    validate(avatarUploadSchema),
+    getAvatarPresignedUrlController
+);
 
 export default profileRouter;
