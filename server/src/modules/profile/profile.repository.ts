@@ -87,3 +87,29 @@ export const updateUserProfile = async (
 
     return result.rows[0] ?? null;
 };
+
+export const findAvatarKeyByUserId = async (
+    userId: string
+): Promise<string | null> => {
+
+    const result = await pool.query<{ avatar_key: string | null }>(
+        `SELECT avatar_key
+         FROM profiles
+         WHERE user_id = $1`,
+        [userId]
+    );
+
+    return result.rows[0]?.avatar_key ?? null;
+}
+
+export const removeAvatarKeyByUserId = async (
+    userId: string
+): Promise<void> => {
+
+    await pool.query(
+        `UPDATE profiles
+         SET avatar_key = NULL
+         WHERE user_id = $1`,
+        [userId]
+    );
+};

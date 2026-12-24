@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import type { } from "../../middlewares/auth.middleware";
 import { AppError } from "../../shared/errors/AppError";
 import {
+    handleDeleteAvatar,
     handleGetMyProfile,
     handleGetProfileByUsername,
     handleUpdateProfile,
@@ -69,5 +70,21 @@ export const getAvatarUploadPresignedUrlController = async (
         success: true,
         message: "Url generated successfully",
         url
+    });
+}
+
+export const deleteAvatarContoller = async (
+    req: Request,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await handleDeleteAvatar(req.user.id);
+
+    return res.status(200).json({
+        success: true,
+        message: "Avatar deleted successfully",
     });
 }
