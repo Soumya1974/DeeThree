@@ -20,7 +20,30 @@ const profileUpdateRateLimiter = createRateLimiter({
     maxRequests: 20
 });
 
-profileRouter.get("/profiles/me", requireAuth, getMyProfileController);
+const profileGetMeRateLimiter = createRateLimiter({
+    prefix: "profile_get",
+    windowSeconds: 60,
+    maxRequests: 100
+})
+
+const profileGetUserRateLimiter = createRateLimiter({
+    prefix: "profile_get",
+    windowSeconds: 60,
+    maxRequests: 60
+})
+
+const avatarUploadRateLimiter = createRateLimiter({
+    prefix: "profile_get",
+    windowSeconds: 60,
+    maxRequests: 60
+})
+
+profileRouter.get(
+    "/profiles/me",
+    requireAuth,
+    profileGetMeRateLimiter,
+    getMyProfileController
+);
 
 profileRouter.patch(
     "/profiles/me",
@@ -32,8 +55,17 @@ profileRouter.patch(
 
 profileRouter.get(
     "/profiles/:username",
+    profileGetUserRateLimiter,
     validate(checkUsernameSchema),
     getProfileByUsernameController
 );
+
+// profileRouter.post(
+//     "/avatar/presigned-url",
+//     requireAuth,
+//     avatarUploadRateLimiter,
+//     validateAvatarUpload,
+//     getAvatarPresignedUrl
+// );
 
 export default profileRouter;
