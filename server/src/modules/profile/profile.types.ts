@@ -1,6 +1,6 @@
 export interface websiteLink {
-    name: string;
-    url: string;
+  name: string;
+  url: string;
 }
 
 export interface Profile {
@@ -20,4 +20,10 @@ export interface UpdateProfileInput {
   username?: string;
   bio?: string | null;
   website_url?: websiteLink[];
+}
+
+export interface UploadAvatarInput {
+  filename: string;
+  contentType: string;
+  size: number;
 }

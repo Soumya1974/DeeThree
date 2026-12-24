@@ -4,7 +4,8 @@ import { AppError } from "../../shared/errors/AppError";
 import {
     handleGetMyProfile,
     handleGetProfileByUsername,
-    handleUpdateProfile
+    handleUpdateProfile,
+    handleUploadAvatarUrl
 } from "./profile.service";
 import type { UpdateProfileBody } from "./profile.validation";
 
@@ -50,7 +51,7 @@ export const updateProfileController = async (
     });
 };
 
-export const getAvatarPresignedUrlController = async (
+export const getAvatarUploadPresignedUrlController = async (
     req: Request,
     res: Response
 ) => {
@@ -58,5 +59,15 @@ export const getAvatarPresignedUrlController = async (
         throw new AppError(401, "Authentication required");
     }
 
-    const url = await handleGetUploadSignedUrl()
+    if (!req.body) {
+        throw new AppError(400, "Upload Metadata required");
+    }
+
+    const url = await handleUploadAvatarUrl(req.user.id, req.body);
+
+    return res.status(200).json({
+        success: true,
+        message: "Url generated successfully",
+        url
+    });
 }

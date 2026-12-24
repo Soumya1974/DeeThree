@@ -3,7 +3,7 @@ import { requireAuth } from "../../middlewares/auth.middleware";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import {
-    getAvatarPresignedUrlController,
+    getAvatarUploadPresignedUrlController,
     getMyProfileController,
     getProfileByUsernameController,
     updateProfileController
@@ -67,7 +67,7 @@ profileRouter.post(
     requireAuth,
     avatarUploadRateLimiter,
     validate(avatarUploadSchema),
-    getAvatarPresignedUrlController
+    getAvatarUploadPresignedUrlController
 );
 
 export default profileRouter;

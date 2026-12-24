@@ -1,11 +1,13 @@
 import { AppError } from "../../shared/errors/AppError";
+import { randomUUID } from "node:crypto";
 import {
     findProfileByUserId,
     findProfileByUsername,
     isUsernameAvailable,
     updateUserProfile
 } from "./profile.repository";
-import type { Profile, UpdateProfileInput } from "./profile.types";
+import type { Profile, UpdateProfileInput, UploadAvatarInput } from "./profile.types";
+import { generateUploadUrl } from "../../utils/s3/s3.utils";
 
 export const handleGetMyProfile = async (userId: string): Promise<Profile> => {
     const profile = await findProfileByUserId(userId);
@@ -48,3 +50,27 @@ export const handleUpdateProfile = async (
 
     return updatedProfile;
 };
+
+export const handleUploadAvatarUrl = async (
+    userId: string,
+    input: UploadAvatarInput
+): Promise<{ uploadUrl: string, key: string }> => {
+
+    const extension = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+    }[input.contentType];
+
+    const key = `users/${userId}/avatars/${randomUUID()}.${extension}`;
+
+    const uploadUrl = await generateUploadUrl(
+        key,
+        input.contentType
+    );
+
+    return {
+        uploadUrl,
+        key,
+    };
+}
