@@ -8,6 +8,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "../../shared/config/s3";
 import { S3_BUCKET } from "../../shared/config/s3.constants";
+import { AppError } from "../../shared/errors/AppError";
 
 export const generateUploadUrl = async (
     key: string,
@@ -49,4 +50,29 @@ export const getS3Object = async (key: string) => {
     });
 
     return s3Client.send(command);
+};
+
+export const verifyAvatarObject = async (
+    key: string,
+    userId: string
+): Promise<void> => {
+    if (!key.startsWith(`users/${userId}/avatars/`)) {
+        throw new AppError(403, "Invalid avatar upload key");
+    }
+
+    const metadata = await getObjectMetadata(key);
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    ];
+
+    if (!metadata.ContentLength || metadata.ContentLength > 5 * 1024 * 1024) {
+        throw new AppError(400, "Avatar file exceeds the maximum size");
+    }
+
+    if (!metadata.ContentType || !allowedTypes.includes(metadata.ContentType)) {
+        throw new AppError(400, "Unsupported avatar file type");
+    }
 };

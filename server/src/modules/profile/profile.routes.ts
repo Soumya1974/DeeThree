@@ -3,6 +3,7 @@ import { requireAuth } from "../../middlewares/auth.middleware";
 import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import {
+    confirmAvatarUpload,
     deleteAvatarContoller,
     getAvatarUploadPresignedUrlController,
     getMyProfileController,
@@ -12,6 +13,7 @@ import {
 import {
     avatarUploadSchema,
     checkUsernameSchema,
+    confirmAvatarUploadSchema,
     updateProfileSchema
 } from "./profile.validation";
 
@@ -46,6 +48,12 @@ const avatarDeleteRateLimiter = createRateLimiter({
     windowSeconds: 60,
     maxRequests: 5
 })
+
+const avatarConfirmRateLimiter = createRateLimiter({
+    prefix: "profile_confirmavatar",
+    windowSeconds: 60,
+    maxRequests: 5
+});
 
 profileRouter.get(
     "/profiles/me",
@@ -82,6 +90,14 @@ profileRouter.delete(
     requireAuth,
     avatarDeleteRateLimiter,
     deleteAvatarContoller
+);
+
+profileRouter.post(
+    "/avatar/confirm",
+    requireAuth,
+    avatarConfirmRateLimiter,
+    validate(confirmAvatarUploadSchema),
+    confirmAvatarUpload
 );
 
 export default profileRouter;

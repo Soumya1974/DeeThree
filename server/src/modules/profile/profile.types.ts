@@ -27,3 +27,7 @@ export interface UploadAvatarInput {
   contentType: string;
   size: number;
 }
+
+export interface ConfirmAvatarUploadInput {
+    key: string;
+}

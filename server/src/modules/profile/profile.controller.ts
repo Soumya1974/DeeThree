@@ -2,13 +2,14 @@ import type { Request, Response } from "express";
 import type { } from "../../middlewares/auth.middleware";
 import { AppError } from "../../shared/errors/AppError";
 import {
+    handleConfirmAvatarUpload,
     handleDeleteAvatar,
     handleGetMyProfile,
     handleGetProfileByUsername,
     handleUpdateProfile,
     handleUploadAvatarUrl
 } from "./profile.service";
-import type { UpdateProfileBody } from "./profile.validation";
+import type { ConfirmAvatarUploadBody, UpdateProfileBody } from "./profile.validation";
 
 export const getMyProfileController = async (req: Request, res: Response) => {
     if (!req.user) {
@@ -88,3 +89,19 @@ export const deleteAvatarContoller = async (
         message: "Avatar deleted successfully",
     });
 }
+
+export const confirmAvatarUpload = async (
+    req: Request<unknown, unknown, ConfirmAvatarUploadBody>,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await handleConfirmAvatarUpload(req.user.id, req.body);
+
+    return res.status(200).json({
+        success: true,
+        message: "Avatar updated successfully"
+    });
+};
