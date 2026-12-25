@@ -12,12 +12,14 @@ import { AppError } from "../../shared/errors/AppError";
 
 export const generateUploadUrl = async (
     key: string,
-    contentType: string
+    contentType: string,
+    contentLength?: number
 ): Promise<string> => {
     const command = new PutObjectCommand({
         Bucket: S3_BUCKET,
         Key: key,
         ContentType: contentType,
+        ...(contentLength !== undefined ? { ContentLength: contentLength } : {})
     });
 
     return getSignedUrl(s3Client, command, {
@@ -60,7 +62,26 @@ export const verifyAvatarObject = async (
         throw new AppError(403, "Invalid avatar upload key");
     }
 
-    const metadata = await getObjectMetadata(key);
+    let metadata;
+    try {
+        metadata = await getObjectMetadata(key);
+    } catch (error: unknown) {
+        const statusCode =
+            typeof error === "object" &&
+            error !== null &&
+            "$metadata" in error
+                ? (error as { $metadata?: { httpStatusCode?: number } })
+                      .$metadata?.httpStatusCode
+                : undefined;
+        const errorName =
+            error instanceof Error ? error.name : undefined;
+
+        if (statusCode === 404 || errorName === "NotFound") {
+            throw new AppError(400, "Uploaded avatar file not found in storage");
+        }
+
+        throw error;
+    }
 
     const allowedTypes = [
         "image/jpeg",
@@ -86,7 +107,26 @@ export const verifyBannerObject = async (
         throw new AppError(403, "Invalid avatar upload key");
     }
 
-    const metadata = await getObjectMetadata(key);
+    let metadata;
+    try {
+        metadata = await getObjectMetadata(key);
+    } catch (error: unknown) {
+        const statusCode =
+            typeof error === "object" &&
+            error !== null &&
+            "$metadata" in error
+                ? (error as { $metadata?: { httpStatusCode?: number } })
+                      .$metadata?.httpStatusCode
+                : undefined;
+        const errorName =
+            error instanceof Error ? error.name : undefined;
+
+        if (statusCode === 404 || errorName === "NotFound") {
+            throw new AppError(400, "Uploaded avatar file not found in storage");
+        }
+
+        throw error;
+    }
 
     const allowedTypes = [
         "image/jpeg",

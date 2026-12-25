@@ -72,7 +72,8 @@ export const handleUploadAvatarUrl = async (
 
     const uploadUrl = await generateUploadUrl(
         key,
-        input.contentType
+        input.contentType,
+        input.size
     );
 
     return {
@@ -105,7 +106,11 @@ export const handleConfirmAvatarUpload = async (
     await updateAvatarKeyByUserId(userId, input.key);
 
     if (oldKey && oldKey !== input.key) {
-        await deleteS3Object(oldKey);
+        try {
+            await deleteS3Object(oldKey);
+        } catch (error) {
+            console.warn("Failed to delete old avatar from S3:", oldKey, error);
+        }
     }
 };
 
@@ -124,7 +129,8 @@ export const handleUploadBannerUrl = async (
 
     const uploadUrl = await generateUploadUrl(
         key,
-        input.contentType
+        input.contentType,
+        input.size
     );
 
     return {
@@ -157,6 +163,10 @@ export const handleConfirmBannerUpload = async (
     await updateBannerKeyByUserId(userId, input.key);
 
     if (oldKey && oldKey !== input.key) {
-        await deleteS3Object(oldKey);
+        try {
+            await deleteS3Object(oldKey);
+        } catch (error) {
+            console.warn("Failed to delete old avatar from S3:", oldKey, error);
+        }
     }
 };
