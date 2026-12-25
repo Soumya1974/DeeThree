@@ -4,6 +4,7 @@ import { createRateLimiter } from "../../middlewares/rateLimit.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import {
     confirmAvatarUpload,
+    confirmBannerUpload,
     deleteAvatarContoller,
     deleteBannerContoller,
     getAvatarUploadPresignedUrlController,
@@ -17,6 +18,7 @@ import {
     bannerUploadSchema,
     checkUsernameSchema,
     confirmAvatarUploadSchema,
+    confirmBannerUploadSchema,
     updateProfileSchema
 } from "./profile.validation";
 
@@ -69,6 +71,12 @@ const bannerDeleteRateLimiter = createRateLimiter({
     windowSeconds: 60,
     maxRequests: 5
 })
+
+const bannerConfirmRateLimiter = createRateLimiter({
+    prefix: "profile_confirmbanner",
+    windowSeconds: 60,
+    maxRequests: 5
+});
 
 profileRouter.get(
     "/profiles/me",
@@ -128,6 +136,14 @@ profileRouter.delete(
     requireAuth,
     bannerDeleteRateLimiter,
     deleteBannerContoller
+);
+
+profileRouter.post(
+    "/profiles/banner/confirm",
+    requireAuth,
+    bannerConfirmRateLimiter,
+    validate(confirmBannerUploadSchema),
+    confirmBannerUpload
 );
 
 export default profileRouter;

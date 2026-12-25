@@ -37,3 +37,7 @@ export interface UploadBannerInput {
 export interface ConfirmAvatarUploadInput {
     key: string;
 }
+
+export interface ConfirmBannerUploadInput {
+    key: string;
+}

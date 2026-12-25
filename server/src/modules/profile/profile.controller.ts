@@ -11,7 +11,7 @@ import {
     handleUploadAvatarUrl,
     handleUploadBannerUrl
 } from "./profile.service";
-import type { ConfirmAvatarUploadBody, UpdateProfileBody } from "./profile.validation";
+import type { ConfirmAvatarUploadBody, ConfirmBannerUploadBody, UpdateProfileBody } from "./profile.validation";
 
 export const getMyProfileController = async (req: Request, res: Response) => {
     if (!req.user) {
@@ -144,3 +144,19 @@ export const deleteBannerContoller = async (
         message: "Banner deleted successfully",
     });
 }
+
+export const confirmBannerUpload = async (
+    req: Request<unknown, unknown, ConfirmBannerUploadBody>,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await handleConfirmAvatarUpload(req.user.id, req.body);
+
+    return res.status(200).json({
+        success: true,
+        message: "Banner updated successfully"
+    });
+};

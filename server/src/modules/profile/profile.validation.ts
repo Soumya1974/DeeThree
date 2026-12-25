@@ -75,5 +75,14 @@ export const bannerUploadSchema = z.object({
         .strict()
 });
 
+export const confirmBannerUploadSchema = z.object({
+    body: z
+        .object({
+            key: z.string().trim().min(1)
+        })
+        .strict()
+});
+
 export type UpdateProfileBody = z.infer<typeof updateProfileSchema>["body"];
 export type ConfirmAvatarUploadBody = z.infer<typeof confirmAvatarUploadSchema>["body"];
+export type ConfirmBannerUploadBody = z.infer<typeof confirmBannerUploadSchema>["body"];

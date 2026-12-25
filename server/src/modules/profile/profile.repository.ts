@@ -135,14 +135,14 @@ export const findBannerKeyByUserId = async (
     userId: string
 ): Promise<string | null> => {
 
-    const result = await pool.query<{ avatar_key: string | null }>(
+    const result = await pool.query<{ banner_key: string | null }>(
         `SELECT banner_key
          FROM profiles
          WHERE user_id = $1`,
         [userId]
     );
 
-    return result.rows[0]?.avatar_key ?? null;
+    return result.rows[0]?.banner_key ?? null;
 }
 
 export const removeBannerKeyByUserId = async (
@@ -156,4 +156,20 @@ export const removeBannerKeyByUserId = async (
          WHERE user_id = $1`,
         [userId]
     );
+};
+
+export const updateBannerKeyByUserId = async (
+    userId: string,
+    key: string
+): Promise<string | null> => {
+    const result = await pool.query<{ banner_key: string }>(
+        `UPDATE profiles
+         SET banner_key = $2,
+             updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING banner_key`,
+        [userId, key]
+    );
+
+    return result.rows[0]?.banner_key ?? null;
 };

@@ -9,10 +9,11 @@ import {
     removeAvatarKeyByUserId,
     removeBannerKeyByUserId,
     updateAvatarKeyByUserId,
+    updateBannerKeyByUserId,
     updateUserProfile
 } from "./profile.repository";
-import type { ConfirmAvatarUploadInput, Profile, UpdateProfileInput, UploadAvatarInput } from "./profile.types";
-import { deleteS3Object, generateUploadUrl, verifyAvatarObject } from "../../utils/s3/s3.utils";
+import type { ConfirmAvatarUploadInput, ConfirmBannerUploadInput, Profile, UpdateProfileInput, UploadAvatarInput } from "./profile.types";
+import { deleteS3Object, generateUploadUrl, verifyAvatarObject, verifyBannerObject } from "../../utils/s3/s3.utils";
 
 export const handleGetMyProfile = async (userId: string): Promise<Profile> => {
     const profile = await findProfileByUserId(userId);
@@ -144,3 +145,18 @@ export const handleDeleteBanner = async (
     await removeBannerKeyByUserId(userId);
     await deleteS3Object(key);
 }
+
+export const handleConfirmBannerUpload = async (
+    userId: string,
+    input: ConfirmBannerUploadInput
+): Promise<void> => {
+    await verifyBannerObject(input.key, userId);
+
+    const oldKey = await findBannerKeyByUserId(userId);
+
+    await updateBannerKeyByUserId(userId, input.key);
+
+    if (oldKey && oldKey !== input.key) {
+        await deleteS3Object(oldKey);
+    }
+};

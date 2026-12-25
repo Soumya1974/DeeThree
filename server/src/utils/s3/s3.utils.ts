@@ -76,3 +76,29 @@ export const verifyAvatarObject = async (
         throw new AppError(400, "Unsupported avatar file type");
     }
 };
+
+export const verifyBannerObject = async (
+    key: string,
+    userId: string
+): Promise<void> => {
+
+    if (!key.startsWith(`users/${userId}/banners`)) {
+        throw new AppError(403, "Invalid avatar upload key");
+    }
+
+    const metadata = await getObjectMetadata(key);
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    ];
+
+    if (!metadata.ContentLength || metadata.ContentLength > 5 * 1024 * 1024) {
+        throw new AppError(400, "Banner file exceeds the maximum size");
+    }
+
+    if (!metadata.ContentType || !allowedTypes.includes(metadata.ContentType)) {
+        throw new AppError(400, "Unsupported banner file type");
+    }
+};
