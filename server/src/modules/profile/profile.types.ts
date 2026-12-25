@@ -28,6 +28,12 @@ export interface UploadAvatarInput {
   size: number;
 }
 
+export interface UploadBannerInput {
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
 export interface ConfirmAvatarUploadInput {
     key: string;
 }

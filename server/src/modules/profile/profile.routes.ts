@@ -6,12 +6,14 @@ import {
     confirmAvatarUpload,
     deleteAvatarContoller,
     getAvatarUploadPresignedUrlController,
+    getBannerUploadPresignedUrlController,
     getMyProfileController,
     getProfileByUsernameController,
     updateProfileController
 } from "./profile.controller";
 import {
     avatarUploadSchema,
+    bannerUploadSchema,
     checkUsernameSchema,
     confirmAvatarUploadSchema,
     updateProfileSchema
@@ -54,6 +56,12 @@ const avatarConfirmRateLimiter = createRateLimiter({
     windowSeconds: 60,
     maxRequests: 5
 });
+
+const bannerUploadRateLimiter = createRateLimiter({
+    prefix: "profile_uploadbanner",
+    windowSeconds: 60,
+    maxRequests: 5
+})
 
 profileRouter.get(
     "/profiles/me",
@@ -98,6 +106,14 @@ profileRouter.post(
     avatarConfirmRateLimiter,
     validate(confirmAvatarUploadSchema),
     confirmAvatarUpload
+);
+
+profileRouter.post(
+    "/profiles/banner/presigned-url",
+    requireAuth,
+    bannerUploadRateLimiter,
+    validate(bannerUploadSchema),
+    getBannerUploadPresignedUrlController
 );
 
 export default profileRouter;

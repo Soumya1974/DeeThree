@@ -7,7 +7,8 @@ import {
     handleGetMyProfile,
     handleGetProfileByUsername,
     handleUpdateProfile,
-    handleUploadAvatarUrl
+    handleUploadAvatarUrl,
+    handleUploadBannerUrl
 } from "./profile.service";
 import type { ConfirmAvatarUploadBody, UpdateProfileBody } from "./profile.validation";
 
@@ -105,3 +106,24 @@ export const confirmAvatarUpload = async (
         message: "Avatar updated successfully"
     });
 };
+
+export const getBannerUploadPresignedUrlController = async (
+    req: Request,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    if (!req.body) {
+        throw new AppError(400, "Upload Metadata required");
+    }
+
+    const url = await handleUploadBannerUrl(req.user.id, req.body);
+
+    return res.status(200).json({
+        success: true,
+        message: "Url generated successfully",
+        url
+    });
+}

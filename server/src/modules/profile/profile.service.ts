@@ -105,3 +105,27 @@ export const handleConfirmAvatarUpload = async (
         await deleteS3Object(oldKey);
     }
 };
+
+export const handleUploadBannerUrl = async (
+    userId: string,
+    input: UploadAvatarInput
+): Promise<{ uploadUrl: string, key: string }> => {
+
+    const extension = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+    }[input.contentType];
+
+    const key = `users/${userId}/banner/${randomUUID()}.${extension}`;
+
+    const uploadUrl = await generateUploadUrl(
+        key,
+        input.contentType
+    );
+
+    return {
+        uploadUrl,
+        key,
+    };
+}
