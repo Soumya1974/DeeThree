@@ -4,6 +4,7 @@ import { AppError } from "../../shared/errors/AppError";
 import {
     handleConfirmAvatarUpload,
     handleDeleteAvatar,
+    handleDeleteBanner,
     handleGetMyProfile,
     handleGetProfileByUsername,
     handleUpdateProfile,
@@ -125,5 +126,21 @@ export const getBannerUploadPresignedUrlController = async (
         success: true,
         message: "Url generated successfully",
         url
+    });
+}
+
+export const deleteBannerContoller = async (
+    req: Request,
+    res: Response
+) => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await handleDeleteBanner(req.user.id);
+
+    return res.status(200).json({
+        success: true,
+        message: "Banner deleted successfully",
     });
 }

@@ -2,10 +2,12 @@ import { AppError } from "../../shared/errors/AppError";
 import { randomUUID } from "node:crypto";
 import {
     findAvatarKeyByUserId,
+    findBannerKeyByUserId,
     findProfileByUserId,
     findProfileByUsername,
     isUsernameAvailable,
     removeAvatarKeyByUserId,
+    removeBannerKeyByUserId,
     updateAvatarKeyByUserId,
     updateUserProfile
 } from "./profile.repository";
@@ -128,4 +130,17 @@ export const handleUploadBannerUrl = async (
         uploadUrl,
         key,
     };
+}
+
+export const handleDeleteBanner = async (
+    userId: string,
+): Promise<void> => {
+    const key = await findBannerKeyByUserId(userId);
+
+    if (!key) {
+        throw new AppError(404, "Profile avatar not found");
+    }
+
+    await removeBannerKeyByUserId(userId);
+    await deleteS3Object(key);
 }

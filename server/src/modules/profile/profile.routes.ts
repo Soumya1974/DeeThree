@@ -5,6 +5,7 @@ import { validate } from "../../middlewares/validate.middleware";
 import {
     confirmAvatarUpload,
     deleteAvatarContoller,
+    deleteBannerContoller,
     getAvatarUploadPresignedUrlController,
     getBannerUploadPresignedUrlController,
     getMyProfileController,
@@ -63,6 +64,12 @@ const bannerUploadRateLimiter = createRateLimiter({
     maxRequests: 5
 })
 
+const bannerDeleteRateLimiter = createRateLimiter({
+    prefix: "profile_deletebanner",
+    windowSeconds: 60,
+    maxRequests: 5
+})
+
 profileRouter.get(
     "/profiles/me",
     requireAuth,
@@ -94,14 +101,14 @@ profileRouter.post(
 );
 
 profileRouter.delete(
-    "/profiles/avatar/presigned-url",
+    "/profiles/avatar/delete",
     requireAuth,
     avatarDeleteRateLimiter,
     deleteAvatarContoller
 );
 
 profileRouter.post(
-    "/avatar/confirm",
+    "/profiles/avatar/confirm",
     requireAuth,
     avatarConfirmRateLimiter,
     validate(confirmAvatarUploadSchema),
@@ -114,6 +121,13 @@ profileRouter.post(
     bannerUploadRateLimiter,
     validate(bannerUploadSchema),
     getBannerUploadPresignedUrlController
+);
+
+profileRouter.delete(
+    "/profiles/banner/delete",
+    requireAuth,
+    bannerDeleteRateLimiter,
+    deleteBannerContoller
 );
 
 export default profileRouter;
