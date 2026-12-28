@@ -10,6 +10,9 @@ import { s3Client } from "../../shared/config/s3";
 import { S3_BUCKET } from "../../shared/config/s3.constants";
 import { AppError } from "../../shared/errors/AppError";
 
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 export const generateUploadUrl = async (
     key: string,
     contentType: string,
@@ -54,12 +57,14 @@ export const getS3Object = async (key: string) => {
     return s3Client.send(command);
 };
 
-export const verifyAvatarObject = async (
+const verifyProfileImageObject = async (
     key: string,
-    userId: string
+    userId: string,
+    folder: "avatars" | "banners",
+    label: "Avatar" | "Banner"
 ): Promise<void> => {
-    if (!key.startsWith(`users/${userId}/avatars/`)) {
-        throw new AppError(403, "Invalid avatar upload key");
+    if (!key.startsWith(`users/${userId}/${folder}/`)) {
+        throw new AppError(403, `Invalid ${label.toLowerCase()} upload key`);
     }
 
     let metadata;
@@ -73,72 +78,37 @@ export const verifyAvatarObject = async (
                 ? (error as { $metadata?: { httpStatusCode?: number } })
                       .$metadata?.httpStatusCode
                 : undefined;
-        const errorName =
-            error instanceof Error ? error.name : undefined;
+        const errorName = error instanceof Error ? error.name : undefined;
 
         if (statusCode === 404 || errorName === "NotFound") {
-            throw new AppError(400, "Uploaded avatar file not found in storage");
+            throw new AppError(
+                400,
+                `Uploaded ${label.toLowerCase()} file not found in storage`
+            );
         }
 
         throw error;
     }
 
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-    ];
-
-    if (!metadata.ContentLength || metadata.ContentLength > 5 * 1024 * 1024) {
-        throw new AppError(400, "Avatar file exceeds the maximum size");
+    if (!metadata.ContentLength || metadata.ContentLength > MAX_PROFILE_IMAGE_BYTES) {
+        throw new AppError(400, `${label} file exceeds the maximum size`);
     }
 
-    if (!metadata.ContentType || !allowedTypes.includes(metadata.ContentType)) {
-        throw new AppError(400, "Unsupported avatar file type");
+    if (!metadata.ContentType || !ALLOWED_IMAGE_TYPES.includes(metadata.ContentType)) {
+        throw new AppError(400, `Unsupported ${label.toLowerCase()} file type`);
     }
+};
+
+export const verifyAvatarObject = async (
+    key: string,
+    userId: string
+): Promise<void> => {
+    return verifyProfileImageObject(key, userId, "avatars", "Avatar");
 };
 
 export const verifyBannerObject = async (
     key: string,
     userId: string
 ): Promise<void> => {
-
-    if (!key.startsWith(`users/${userId}/banners`)) {
-        throw new AppError(403, "Invalid avatar upload key");
-    }
-
-    let metadata;
-    try {
-        metadata = await getObjectMetadata(key);
-    } catch (error: unknown) {
-        const statusCode =
-            typeof error === "object" &&
-            error !== null &&
-            "$metadata" in error
-                ? (error as { $metadata?: { httpStatusCode?: number } })
-                      .$metadata?.httpStatusCode
-                : undefined;
-        const errorName =
-            error instanceof Error ? error.name : undefined;
-
-        if (statusCode === 404 || errorName === "NotFound") {
-            throw new AppError(400, "Uploaded avatar file not found in storage");
-        }
-
-        throw error;
-    }
-
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-    ];
-
-    if (!metadata.ContentLength || metadata.ContentLength > 5 * 1024 * 1024) {
-        throw new AppError(400, "Banner file exceeds the maximum size");
-    }
-
-    if (!metadata.ContentType || !allowedTypes.includes(metadata.ContentType)) {
-        throw new AppError(400, "Unsupported banner file type");
-    }
+    return verifyProfileImageObject(key, userId, "banners", "Banner");
 };

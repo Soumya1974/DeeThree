@@ -47,14 +47,18 @@ export const updateProfileSchema = z.object({
         )
 });
 
+const MAX_PROFILE_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
+
+const imageUploadBodySchema = z
+    .object({
+        filename: z.string().trim().min(1).max(255),
+        contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+        size: z.number().int().positive().max(MAX_PROFILE_IMAGE_SIZE)
+    })
+    .strict();
+
 export const avatarUploadSchema = z.object({
-    body: z
-        .object({
-            filename: z.string().trim().min(1).max(255),
-            contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-            size: z.number().int().positive().max(5 * 1024 * 1024)
-        })
-        .strict()
+    body: imageUploadBodySchema
 });
 
 export const confirmAvatarUploadSchema = z.object({
@@ -66,13 +70,7 @@ export const confirmAvatarUploadSchema = z.object({
 });
 
 export const bannerUploadSchema = z.object({
-    body: z
-        .object({
-            filename: z.string().trim().min(1).max(255),
-            contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-            size: z.number().int().positive().max(5 * 1024 * 1024)
-        })
-        .strict()
+    body: imageUploadBodySchema
 });
 
 export const confirmBannerUploadSchema = z.object({
