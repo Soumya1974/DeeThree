@@ -50,6 +50,11 @@ CREATE INDEX idx_animations_status_created
 ON animations (status, created_at ASC)
 WHERE deleted_at IS NULL;
 
+CREATE UNIQUE INDEX idx_one_active_animation_per_user
+ON animations (user_id)
+WHERE status IN ('pending', 'processing')
+  AND deleted_at IS NULL;
+
 -- Down Migration
 DROP INDEX IF EXISTS idx_animations_public_feed;
 DROP INDEX IF EXISTS idx_animations_user_created;
