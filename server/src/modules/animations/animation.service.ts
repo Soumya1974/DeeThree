@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { UploadAnimationInput } from "./animation.types";
 import { generateUploadUrl } from "../../utils/s3/s3.utils";
+import { insertAnimationDetails } from "./animation.repository";
 
 export const handleUploadAnimationUrl = async (
-    userId: String,
+    userId: string,
     input: UploadAnimationInput
-): Promise<{ uploadUrl: string, key: string }> => {
+): Promise<{ uploadUrl: string, animationId: string }> => {
 
     // const extension = {
     //     "application/octet-stream": "blend"
@@ -13,6 +14,8 @@ export const handleUploadAnimationUrl = async (
 
     const animationId = randomUUID();
     const key = `users/${userId}/animations/${animationId}/source.blend`;
+
+    await insertAnimationDetails(animationId, userId, key, input.size);
 
     const uploadUrl = await generateUploadUrl(
         key,
@@ -22,6 +25,6 @@ export const handleUploadAnimationUrl = async (
 
     return {
         uploadUrl,
-        key,
+        animationId,
     };
 }

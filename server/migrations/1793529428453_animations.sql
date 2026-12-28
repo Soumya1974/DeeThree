@@ -4,7 +4,7 @@ CREATE TABLE animations (
 
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 
-    title VARCHAR(150) NOT NULL,
+    title VARCHAR(150),
     description TEXT,
 
     -- character_id SMALLINT NOT NULL
@@ -30,6 +30,7 @@ CREATE TABLE animations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     published_at TIMESTAMPTZ,
+    upload_expires_at TIMESTAMPTZ;
     deleted_at TIMESTAMPTZ
 );
 
