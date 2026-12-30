@@ -16,3 +16,13 @@ const blendFileUploadBodySchema = z
 export const animationUploadSchema = z.object({
     body: blendFileUploadBodySchema
 });
+
+export const confirmAnimationUploadSchema = z.object({
+    body: z
+        .object({
+            animationId: z.string().uuid()
+        })
+        .strict()
+});
+
+export type ConfirmAnimationUploadBody = z.infer<typeof confirmAnimationUploadSchema>["body"];

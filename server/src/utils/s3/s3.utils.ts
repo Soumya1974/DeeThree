@@ -13,6 +13,9 @@ import { AppError } from "../../shared/errors/AppError";
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+const MAX_BLEND_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
+const ALLOWED_BLEND_TYPES = ["application/octet-stream"];
+
 export const generateUploadUrl = async (
     key: string,
     contentType: string,
@@ -73,10 +76,10 @@ const verifyProfileImageObject = async (
     } catch (error: unknown) {
         const statusCode =
             typeof error === "object" &&
-            error !== null &&
-            "$metadata" in error
+                error !== null &&
+                "$metadata" in error
                 ? (error as { $metadata?: { httpStatusCode?: number } })
-                      .$metadata?.httpStatusCode
+                    .$metadata?.httpStatusCode
                 : undefined;
         const errorName = error instanceof Error ? error.name : undefined;
 
@@ -111,4 +114,56 @@ export const verifyBannerObject = async (
     userId: string
 ): Promise<void> => {
     return verifyProfileImageObject(key, userId, "banners", "Banner");
+};
+
+const verifyAnimationUploadObject = async (
+    animationId: string,
+    userId: string
+): Promise<void> => {
+
+    const key = `users/${userId}/animations/${animationId}/source.blend`;
+
+    let metadata;
+
+    try {
+        metadata = await getObjectMetadata(key);
+    } catch (error: unknown) {
+        const statusCode =
+            typeof error === "object" &&
+                error !== null &&
+                "$metadata" in error
+                ? (error as { $metadata?: { httpStatusCode?: number } })
+                    .$metadata?.httpStatusCode
+                : undefined;
+
+        const errorName = error instanceof Error ? error.name : undefined;
+
+        if (statusCode === 404 || errorName === "NotFound") {
+            throw new AppError(400, "Uploaded animation file not found in storage");
+        }
+
+        throw error;
+    }
+
+    if (
+        metadata.ContentLength == null ||
+        metadata.ContentLength <= 0 ||
+        metadata.ContentLength > MAX_BLEND_FILE_SIZE
+    ) {
+        throw new AppError(400, "Animation file must not exceed 50 MB");
+    }
+
+    if (
+        !metadata.ContentType ||
+        !ALLOWED_BLEND_TYPES.includes(metadata.ContentType)
+    ) {
+        throw new AppError(400, "Unsupported animation file type");
+    }
+};
+
+export const verifyAnimationObject = async (
+    animationId: string,
+    userId: string
+): Promise<void> => {
+    return verifyAnimationUploadObject(animationId, userId);
 };

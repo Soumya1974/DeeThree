@@ -30,7 +30,7 @@ CREATE TABLE animations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     published_at TIMESTAMPTZ,
-    upload_expires_at TIMESTAMPTZ;
+    upload_expires_at TIMESTAMPTZ,
     deleted_at TIMESTAMPTZ
 );
 
@@ -60,5 +60,6 @@ WHERE status IN ('pending', 'processing')
 DROP INDEX IF EXISTS idx_animations_public_feed;
 DROP INDEX IF EXISTS idx_animations_user_created;
 DROP INDEX IF EXISTS idx_animations_status_created;
+DROP INDEX IF EXISTS idx_one_active_animation_per_user;
 
 DROP TABLE animations;

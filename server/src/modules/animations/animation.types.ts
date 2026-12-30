@@ -3,3 +3,7 @@ export interface UploadAnimationInput {
   contentType: string;
   size: number;
 }
+
+export interface ConfirmAnimationUploadInput {
+  animationId: string;
+}

@@ -1,7 +1,8 @@
 import type { Request, Response } from "express";
 import type { } from "../../middlewares/auth.middleware";
 import { AppError } from "../../shared/errors/AppError";
-import { handleUploadAnimationUrl } from "./animation.service";
+import { handleConfirmAnimationUpload, handleUploadAnimationUrl } from "./animation.service";
+import { ConfirmAnimationUploadBody } from "./animation.validation";
 
 export const getAnimationUploadPresignedUrlController = async (
     req: Request,
@@ -26,3 +27,26 @@ export const getAnimationUploadPresignedUrlController = async (
         data: url
     });
 };
+
+export const confirmAnimationUpload = async (
+    req: Request<unknown, unknown, ConfirmAnimationUploadBody>,
+    res: Response
+) => {
+
+    const animationId: string = req.body.animationId;
+
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await handleConfirmAnimationUpload(req.user.id, animationId);
+
+    return res.status(202).json({
+        success: true,
+        message: "Your Upload is being processed. You can safely leave this page.",
+        data: {
+            animationId,
+            status: "processing"
+        }
+    });
+}
