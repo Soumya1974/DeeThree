@@ -1,4 +1,5 @@
 import { pool } from "../../shared/db/pool";
+import { GetAnimation } from "./animation.types";
 
 export const insertAnimationDetails = async (
     animationId: string,
@@ -36,4 +37,20 @@ export const insertAnimationDetails = async (
     } finally {
         client.release();
     }
+};
+
+export const getAnimationDetails = async (
+    userId: string,
+    animationId: string
+): Promise<GetAnimation | null> => {
+    const result = await pool.query(
+        `SELECT blend_file_key, file_size_bytes, upload_expires_at, status
+         FROM animations
+         WHERE user_id = $1
+           AND id = $2
+           AND deleted_at IS NULL`,
+        [userId, animationId]
+    );
+
+    return result.rows[0] ?? null;
 };
