@@ -9,8 +9,8 @@ export interface ConfirmAnimationUploadInput {
 }
 
 export interface GetAnimation {
-  blend_file_key: string;
-  file_size_bytes: string;
-  upload_expires_at: string;
-  status: string;
+    blend_file_key: string;
+    file_size_bytes: string; // PostgreSQL BIGINT is returned as string by pg
+    upload_expires_at: Date;
+    status: "pending" | "processing" | "published" | "rejected";
 }
